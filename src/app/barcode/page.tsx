@@ -1456,6 +1456,47 @@ export default function BarcodePage() {
                     (-) Geser kiri | (+) Geser kanan
                   </div>
                 </div>
+
+                {settings.columns === 2 && (
+                  <div style={{ gridColumn: 'span 2', borderTop: '1px solid var(--border-light, #3f3f46)', paddingTop: 8, marginTop: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                      <span>Margin Tepi Kiri Kertas Roll:</span>
+                      <strong style={{ color: '#38bdf8' }}>
+                        {settings.sideMarginMm ?? 2} mm
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                        onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 2) - 0.5).toFixed(1))))}
+                      >
+                        -
+                      </button>
+                      <input
+                        type="range"
+                        min={0}
+                        max={6}
+                        step={0.5}
+                        value={settings.sideMarginMm ?? 2}
+                        onChange={e => handleUpdateSetting('sideMarginMm', parseFloat(e.target.value) || 0)}
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                        onClick={() => handleUpdateSetting('sideMarginMm', Math.min(6, Number(((settings.sideMarginMm ?? 2) + 0.5).toFixed(1))))}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <div style={{ fontSize: 9, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      Jarak dari tepi kiri kertas roll ke stiker pertama (Default: 2.0 mm). Tambahkan jika huruf di tepi kiri terpotong.
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
