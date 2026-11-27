@@ -90,11 +90,12 @@ export function buildTsplLabelCommands(
       // ==============================================================
       // MINI FORMAT (e.g. 33x15mm, 30x20mm) - Non-overlapping layout
       // ==============================================================
-      // Inner padding (16 dots ~ 2mm) to prevent physical edge clipping
-      const innerPadX = 16;
-      const usableWidth = labelWidthDots - innerPadX * 2;
+      // Inner padding to prevent physical edge clipping
+      const innerPadLeft = 18;
+      const innerPadRight = 22; // Extra padding on right to protect price text
+      const usableWidth = labelWidthDots - innerPadLeft - innerPadRight;
 
-      // Real thermal ROM font "1" on mobile printers (Iware, RPP02N, Xprinter) is ~11 dots wide
+      // Real thermal ROM font "1" on mobile printers (Iware, RPP02N, Xprinter) is ~10-11 dots wide
       const charWidthEst = 11;
       const maxTextChars = Math.max(12, Math.floor(usableWidth / charWidthEst));
 
@@ -104,50 +105,52 @@ export function buildTsplLabelCommands(
       const curY = refY;
 
       if (hasShop && hasItem) {
-        // Mode 4 Baris Berjarak Aman:
-        // 1. Nama Toko (Y: 2..18)
+        // Mode 4 Baris Berjarak Rapi & Seimbang:
+        // 1. Nama Toko (Y: 6..20)
         const shop = sanitize(settings.shopName);
         const trimmedShop = shop.length > maxTextChars ? shop.slice(0, maxTextChars - 1) + '.' : shop;
         const shopWidth = trimmedShop.length * 10;
-        const shopX = startX + Math.max(innerPadX, Math.round((labelWidthDots - shopWidth) / 2));
-        script += `TEXT ${shopX},${curY + 2},"1",0,1,1,"${trimmedShop}"\r\n`;
+        const shopX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - shopWidth) / 2));
+        script += `TEXT ${shopX},${curY + 6},"1",0,1,1,"${trimmedShop}"\r\n`;
 
-        // 2. Nama Barang & Varian (Y: 20..36) - Jarak vertikal 18 dots, bebas tabrakan
+        // 2. Nama Barang & Varian (Y: 24..38)
         const variant = [item.ukuran, item.warna].filter(Boolean).join('/');
         const rawName = `${item.nama}${variant ? ' ' + variant : ''}`;
         const fullName = sanitize(rawName);
         const trimmedItem = fullName.length > maxTextChars ? fullName.slice(0, maxTextChars - 2) + '..' : fullName;
         const itemWidth = trimmedItem.length * 10;
-        const itemX = startX + Math.max(innerPadX, Math.round((labelWidthDots - itemWidth) / 2));
-        script += `TEXT ${itemX},${curY + 20},"1",0,1,1,"${trimmedItem}"\r\n`;
+        const itemX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - itemWidth) / 2));
+        script += `TEXT ${itemX},${curY + 24},"1",0,1,1,"${trimmedItem}"\r\n`;
 
-        // 3. Barcode 1D (Y: 39..65, Height: 26 dots)
+        // 3. Barcode 1D (Y: 46..72, Height: 26 dots)
+        // Jarak 8 dots dari baris 2 (selesai di 38, barcode mulai di 46) -> 100% BEBAS TABRAKAN
         const barcodeVal = sanitize(item.barcode);
         const barcodeType = settings.barcodeFormat === 'EAN13' ? 'EAN13' : settings.barcodeFormat === 'CODE39' ? '39' : '128';
         const bcHeight = 26;
         const narrowBar = 1;
         const wideBar = 2;
         const estBcWidth = (barcodeVal.length + 3) * 11 + 2;
-        const bcX = startX + Math.max(innerPadX, Math.round((labelWidthDots - estBcWidth) / 2));
-        script += `BARCODE ${bcX},${curY + 39},"${barcodeType}",${bcHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
+        const bcX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - estBcWidth) / 2));
+        script += `BARCODE ${bcX},${curY + 46},"${barcodeType}",${bcHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
 
-        // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 71..89)
-        const bottomY = curY + 71;
+        // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 82..98)
+        // Jarak 10 dots dari barcode (selesai di 72, teks mulai di 82) -> 100% BERSIH & RAPI
+        const bottomY = curY + 82;
         const hasPrice = settings.showPrice && item.harga_jual > 0;
         const priceText = hasPrice ? formatRupiah(item.harga_jual) : '';
-        const priceWidth = priceText.length * 10;
+        const priceWidth = priceText.length * 10.5;
 
         if (settings.showBarcodeText && hasPrice) {
-          const bcTextX = startX + innerPadX;
-          const priceX = startX + labelWidthDots - priceWidth - innerPadX;
+          const bcTextX = startX + innerPadLeft;
+          const priceX = startX + labelWidthDots - Math.round(priceWidth) - innerPadRight;
           script += `TEXT ${bcTextX},${bottomY},"1",0,1,1,"${barcodeVal}"\r\n`;
           script += `TEXT ${priceX},${bottomY},"1",0,1,1,"${priceText}"\r\n`;
         } else if (settings.showBarcodeText) {
           const bcWidth = barcodeVal.length * 10;
-          const bcTextX = startX + Math.max(innerPadX, Math.round((labelWidthDots - bcWidth) / 2));
+          const bcTextX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - bcWidth) / 2));
           script += `TEXT ${bcTextX},${bottomY},"1",0,1,1,"${barcodeVal}"\r\n`;
         } else if (hasPrice) {
-          const priceX = startX + Math.max(innerPadX, Math.round((labelWidthDots - priceWidth) / 2));
+          const priceX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - priceWidth) / 2));
           script += `TEXT ${priceX},${bottomY},"1",0,1,1,"${priceText}"\r\n`;
         }
       } else if (hasShop || hasItem) {
@@ -160,34 +163,34 @@ export function buildTsplLabelCommands(
           : sanitize(settings.shopName);
         const trimmed = singleText.length > maxTextChars ? singleText.slice(0, maxTextChars - 2) + '..' : singleText;
         const textWidth = trimmed.length * 10;
-        const textX = startX + Math.max(innerPadX, Math.round((labelWidthDots - textWidth) / 2));
-        script += `TEXT ${textX},${curY + 4},"1",0,1,1,"${trimmed}"\r\n`;
+        const textX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - textWidth) / 2));
+        script += `TEXT ${textX},${curY + 8},"1",0,1,1,"${trimmed}"\r\n`;
 
-        // Barcode (Y: 26..60, Height: 34 dots)
+        // Barcode (Y: 34..66, Height: 32 dots)
         const barcodeVal = sanitize(item.barcode);
         const barcodeType = settings.barcodeFormat === 'EAN13' ? 'EAN13' : settings.barcodeFormat === 'CODE39' ? '39' : '128';
-        const bcHeight = 34;
+        const bcHeight = 32;
         const estBcWidth = (barcodeVal.length + 3) * 11 + 2;
-        const bcX = startX + Math.max(innerPadX, Math.round((labelWidthDots - estBcWidth) / 2));
-        script += `BARCODE ${bcX},${curY + 26},"${barcodeType}",${bcHeight},0,0,1,2,"${barcodeVal}"\r\n`;
+        const bcX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - estBcWidth) / 2));
+        script += `BARCODE ${bcX},${curY + 34},"${barcodeType}",${bcHeight},0,0,1,2,"${barcodeVal}"\r\n`;
 
-        // Baris Bawah (Y: 68..86)
-        const bottomY = curY + 68;
+        // Baris Bawah (Y: 78..94)
+        const bottomY = curY + 78;
         const hasPrice = settings.showPrice && item.harga_jual > 0;
         const priceText = hasPrice ? formatRupiah(item.harga_jual) : '';
-        const priceWidth = priceText.length * 10;
+        const priceWidth = priceText.length * 10.5;
 
         if (settings.showBarcodeText && hasPrice) {
-          const bcTextX = startX + innerPadX;
-          const priceX = startX + labelWidthDots - priceWidth - innerPadX;
+          const bcTextX = startX + innerPadLeft;
+          const priceX = startX + labelWidthDots - Math.round(priceWidth) - innerPadRight;
           script += `TEXT ${bcTextX},${bottomY},"1",0,1,1,"${barcodeVal}"\r\n`;
           script += `TEXT ${priceX},${bottomY},"1",0,1,1,"${priceText}"\r\n`;
         } else if (settings.showBarcodeText) {
           const bcWidth = barcodeVal.length * 10;
-          const bcTextX = startX + Math.max(innerPadX, Math.round((labelWidthDots - bcWidth) / 2));
+          const bcTextX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - bcWidth) / 2));
           script += `TEXT ${bcTextX},${bottomY},"1",0,1,1,"${barcodeVal}"\r\n`;
         } else if (hasPrice) {
-          const priceX = startX + Math.max(innerPadX, Math.round((labelWidthDots - priceWidth) / 2));
+          const priceX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - priceWidth) / 2));
           script += `TEXT ${priceX},${bottomY},"1",0,1,1,"${priceText}"\r\n`;
         }
       } else {
@@ -196,25 +199,25 @@ export function buildTsplLabelCommands(
         const barcodeType = settings.barcodeFormat === 'EAN13' ? 'EAN13' : settings.barcodeFormat === 'CODE39' ? '39' : '128';
         const bcHeight = 44;
         const estBcWidth = (barcodeVal.length + 3) * 11 + 2;
-        const bcX = startX + Math.max(innerPadX, Math.round((labelWidthDots - estBcWidth) / 2));
-        script += `BARCODE ${bcX},${curY + 14},"${barcodeType}",${bcHeight},0,0,1,2,"${barcodeVal}"\r\n`;
+        const bcX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - estBcWidth) / 2));
+        script += `BARCODE ${bcX},${curY + 18},"${barcodeType}",${bcHeight},0,0,1,2,"${barcodeVal}"\r\n`;
 
-        const bottomY = curY + 66;
+        const bottomY = curY + 76;
         const hasPrice = settings.showPrice && item.harga_jual > 0;
         const priceText = hasPrice ? formatRupiah(item.harga_jual) : '';
-        const priceWidth = priceText.length * 10;
+        const priceWidth = priceText.length * 10.5;
 
         if (settings.showBarcodeText && hasPrice) {
-          const bcTextX = startX + innerPadX;
-          const priceX = startX + labelWidthDots - priceWidth - innerPadX;
+          const bcTextX = startX + innerPadLeft;
+          const priceX = startX + labelWidthDots - Math.round(priceWidth) - innerPadRight;
           script += `TEXT ${bcTextX},${bottomY},"1",0,1,1,"${barcodeVal}"\r\n`;
           script += `TEXT ${priceX},${bottomY},"1",0,1,1,"${priceText}"\r\n`;
         } else if (settings.showBarcodeText) {
           const bcWidth = barcodeVal.length * 10;
-          const bcTextX = startX + Math.max(innerPadX, Math.round((labelWidthDots - bcWidth) / 2));
+          const bcTextX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - bcWidth) / 2));
           script += `TEXT ${bcTextX},${bottomY},"1",0,1,1,"${barcodeVal}"\r\n`;
         } else if (hasPrice) {
-          const priceX = startX + Math.max(innerPadX, Math.round((labelWidthDots - priceWidth) / 2));
+          const priceX = startX + Math.max(innerPadLeft, Math.round((labelWidthDots - priceWidth) / 2));
           script += `TEXT ${priceX},${bottomY},"1",0,1,1,"${priceText}"\r\n`;
         }
       }
@@ -321,8 +324,6 @@ export function buildTsplTestLabel(settings: BarcodeLabelSettings, options: Tspl
       nama: i === 0 ? 'Label Test Kolom 1' : 'Label Test Kolom 2',
       harga_jual: i === 0 ? 35000 : 68000,
       qtyPrint: 1,
-      ukuran: 'STD',
-      warna: 'HITAM',
     });
   }
 

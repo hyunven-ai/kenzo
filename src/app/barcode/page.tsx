@@ -1460,41 +1460,84 @@ export default function BarcodePage() {
 
                 {settings.columns === 2 && (
                   <div style={{ gridColumn: 'span 2', borderTop: '1px solid var(--border-light, #3f3f46)', paddingTop: 8, marginTop: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
-                      <span>Margin Tepi Kiri Kertas Roll:</span>
-                      <strong style={{ color: '#38bdf8' }}>
-                        {settings.sideMarginMm ?? 3.5} mm
-                      </strong>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
-                        onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 3.5) - 0.5).toFixed(1))))}
-                      >
-                        -
-                      </button>
-                      <input
-                        type="range"
-                        min={0}
-                        max={8}
-                        step={0.5}
-                        value={settings.sideMarginMm ?? 3.5}
-                        onChange={e => handleUpdateSetting('sideMarginMm', parseFloat(e.target.value) || 0)}
-                        style={{ flex: 1 }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
-                        onClick={() => handleUpdateSetting('sideMarginMm', Math.min(8, Number(((settings.sideMarginMm ?? 3.5) + 0.5).toFixed(1))))}
-                      >
-                        +
-                      </button>
-                    </div>
-                    <div style={{ fontSize: 9, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      Jarak dari tepi kiri kertas roll ke stiker pertama (Rekomendasi: 3.5 - 4.0 mm). Mencegah huruf awal &amp; akhir terpotong di tepi stiker.
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                          <span>Margin Tepi Kiri Kertas Roll:</span>
+                          <strong style={{ color: '#38bdf8' }}>
+                            {settings.sideMarginMm ?? 3.5} mm
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 3.5) - 0.5).toFixed(1))))}
+                          >
+                            -
+                          </button>
+                          <input
+                            type="range"
+                            min={0}
+                            max={8}
+                            step={0.5}
+                            value={settings.sideMarginMm ?? 3.5}
+                            onChange={e => handleUpdateSetting('sideMarginMm', parseFloat(e.target.value) || 0)}
+                            style={{ flex: 1 }}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            onClick={() => handleUpdateSetting('sideMarginMm', Math.min(8, Number(((settings.sideMarginMm ?? 3.5) + 0.5).toFixed(1))))}
+                          >
+                            +
+                          </button>
+                        </div>
+                        <div style={{ fontSize: 9, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          Geser kedua kolom ke kanan jika huruf awal (misal "BRG-") di tepi kiri terpotong.
+                        </div>
+                      </div>
+
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                          <span>Celah Antar Kolom (Gap 1 &amp; 2):</span>
+                          <strong style={{ color: '#4ade80' }}>
+                            {settings.columnGapMm ?? 1.5} mm
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            onClick={() => handleUpdateSetting('columnGapMm', Math.max(0.5, Number(((settings.columnGapMm ?? 1.5) - 0.5).toFixed(1))))}
+                          >
+                            -
+                          </button>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={5}
+                            step={0.5}
+                            value={settings.columnGapMm ?? 1.5}
+                            onChange={e => handleUpdateSetting('columnGapMm', parseFloat(e.target.value) || 1.5)}
+                            style={{ flex: 1 }}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            onClick={() => handleUpdateSetting('columnGapMm', Math.min(5, Number(((settings.columnGapMm ?? 1.5) + 0.5).toFixed(1))))}
+                          >
+                            +
+                          </button>
+                        </div>
+                        <div style={{ fontSize: 9, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          Kecilkan (misal 1.5 mm) jika teks kolom kanan (harga) terpotong di tepi kanan.
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
