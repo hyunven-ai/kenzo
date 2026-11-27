@@ -17,7 +17,7 @@ export const BARCODE_LABEL_PRESETS: BarcodeLabelPreset[] = [
   { id: '40x30', name: '40 mm × 30 mm', widthMm: 40, heightMm: 30, columns: 1, sideMarginMm: 0, description: 'Standar Toko Baju & Kelontong (Rekomendasi Kenzo)' },
   { id: '50x30', name: '50 mm × 30 mm', widthMm: 50, heightMm: 30, columns: 1, sideMarginMm: 0, description: 'Sedang / Format Luas' },
   { id: '30x20', name: '30 mm × 20 mm', widthMm: 30, heightMm: 20, columns: 1, sideMarginMm: 0, description: 'Kecil / Kompak' },
-  { id: '33x15_2line', name: '33 mm × 15 mm (2 Line)', widthMm: 33, heightMm: 15, columns: 2, columnGapMm: 1.5, sideMarginMm: 3.5, offsetYMm: 0, offsetXMm: 0, description: 'ALGOO / 2 Kolom Berdampingan (Total Lebar ~70-72mm)' },
+  { id: '33x15_2line', name: '33 mm × 15 mm (2 Line)', widthMm: 33, heightMm: 15, columns: 2, columnGapMm: 2, sideMarginMm: 0, offsetYMm: 0, offsetXMm: 0, description: 'ALGOO / 2 Kolom Berdampingan (Total Lebar ~70-72mm)' },
   { id: '33x15', name: '33 mm × 15 mm (1 Line)', widthMm: 33, heightMm: 15, columns: 1, sideMarginMm: 0, offsetYMm: 0, offsetXMm: 0, description: 'Mini 1 Kolom / Aksesoris' },
   { id: '58x40', name: '58 mm × 40 mm', widthMm: 58, heightMm: 40, columns: 1, sideMarginMm: 0, description: 'Besar / Label Ekstra Informasi' },
   { id: 'custom', name: 'Kustom (Bebas mm)', widthMm: 40, heightMm: 30, columns: 1, sideMarginMm: 0, description: 'Tentukan lebar & tinggi sendiri' },
@@ -73,14 +73,7 @@ export function getBarcodeLabelSettings(): BarcodeLabelSettings {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (!stored) return DEFAULT_BARCODE_LABEL_SETTINGS;
   try {
-    const parsed = { ...DEFAULT_BARCODE_LABEL_SETTINGS, ...JSON.parse(stored) };
-    if (parsed.columns === 2 && (parsed.sideMarginMm === undefined || parsed.sideMarginMm < 3.0)) {
-      parsed.sideMarginMm = 3.5;
-    }
-    if (parsed.columns === 2 && (parsed.columnGapMm === undefined || parsed.columnGapMm > 1.8)) {
-      parsed.columnGapMm = 1.5;
-    }
-    return parsed;
+    return { ...DEFAULT_BARCODE_LABEL_SETTINGS, ...JSON.parse(stored) };
   } catch {
     return DEFAULT_BARCODE_LABEL_SETTINGS;
   }

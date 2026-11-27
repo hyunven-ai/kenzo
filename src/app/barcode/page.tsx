@@ -193,7 +193,7 @@ export default function BarcodePage() {
       heightMm: preset.heightMm,
       columns: preset.columns || 1,
       columnGapMm: preset.columnGapMm || 2,
-      sideMarginMm: preset.sideMarginMm ?? (preset.columns === 2 ? 3.5 : 0),
+      sideMarginMm: preset.sideMarginMm ?? 0,
       offsetYMm: preset.offsetYMm ?? 0,
       offsetXMm: preset.offsetXMm ?? 0,
       paperMode: 'roll_sticker', // Preset stiker otomatis menggunakan Roll Stiker agar pas di gap
@@ -1467,7 +1467,7 @@ export default function BarcodePage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
                           <span>Margin Tepi Kiri Kertas Roll:</span>
                           <strong style={{ color: '#38bdf8' }}>
-                            {settings.sideMarginMm ?? 3.5} mm
+                            {settings.sideMarginMm ?? 0} mm
                           </strong>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
@@ -1475,16 +1475,16 @@ export default function BarcodePage() {
                             type="button"
                             className="btn btn-secondary btn-sm"
                             style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
-                            onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 3.5) - 0.5).toFixed(1))))}
+                            onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 0) - 0.5).toFixed(1))))}
                           >
                             -
                           </button>
                           <input
                             type="range"
                             min={0}
-                            max={8}
+                            max={6}
                             step={0.5}
-                            value={settings.sideMarginMm ?? 3.5}
+                            value={settings.sideMarginMm ?? 0}
                             onChange={e => handleUpdateSetting('sideMarginMm', parseFloat(e.target.value) || 0)}
                             style={{ flex: 1, minWidth: 0 }}
                           />
@@ -1492,13 +1492,13 @@ export default function BarcodePage() {
                             type="button"
                             className="btn btn-secondary btn-sm"
                             style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
-                            onClick={() => handleUpdateSetting('sideMarginMm', Math.min(8, Number(((settings.sideMarginMm ?? 3.5) + 0.5).toFixed(1))))}
+                            onClick={() => handleUpdateSetting('sideMarginMm', Math.min(6, Number(((settings.sideMarginMm ?? 0) + 0.5).toFixed(1))))}
                           >
                             +
                           </button>
                         </div>
                         <div style={{ fontSize: 9, color: 'var(--text-secondary)', marginTop: 2 }}>
-                          Geser kedua kolom ke kanan jika huruf awal (misal "BRG-") di tepi kiri terpotong.
+                          Default 0 mm sudah otomatis pas &amp; presisi di stiker 1 tanpa perlu diatur.
                         </div>
                       </div>
 
@@ -1506,7 +1506,7 @@ export default function BarcodePage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
                           <span>Celah Antar Kolom (Gap 1 &amp; 2):</span>
                           <strong style={{ color: '#4ade80' }}>
-                            {settings.columnGapMm ?? 1.5} mm
+                            {settings.columnGapMm ?? 2} mm
                           </strong>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
@@ -1514,30 +1514,30 @@ export default function BarcodePage() {
                             type="button"
                             className="btn btn-secondary btn-sm"
                             style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
-                            onClick={() => handleUpdateSetting('columnGapMm', Math.max(0.5, Number(((settings.columnGapMm ?? 1.5) - 0.5).toFixed(1))))}
+                            onClick={() => handleUpdateSetting('columnGapMm', Math.max(1, Number(((settings.columnGapMm ?? 2) - 0.5).toFixed(1))))}
                           >
                             -
                           </button>
                           <input
                             type="range"
-                            min={0.5}
-                            max={5}
+                            min={1}
+                            max={4}
                             step={0.5}
-                            value={settings.columnGapMm ?? 1.5}
-                            onChange={e => handleUpdateSetting('columnGapMm', parseFloat(e.target.value) || 1.5)}
+                            value={settings.columnGapMm ?? 2}
+                            onChange={e => handleUpdateSetting('columnGapMm', parseFloat(e.target.value) || 2)}
                             style={{ flex: 1, minWidth: 0 }}
                           />
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
                             style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
-                            onClick={() => handleUpdateSetting('columnGapMm', Math.min(5, Number(((settings.columnGapMm ?? 1.5) + 0.5).toFixed(1))))}
+                            onClick={() => handleUpdateSetting('columnGapMm', Math.min(4, Number(((settings.columnGapMm ?? 2) + 0.5).toFixed(1))))}
                           >
                             +
                           </button>
                         </div>
                         <div style={{ fontSize: 9, color: 'var(--text-secondary)', marginTop: 2 }}>
-                          Kecilkan (misal 1.5 mm) jika teks kolom kanan (harga) terpotong di tepi kanan.
+                          Default 2.0 mm sudah otomatis pas di stiker 2 tanpa perlu diubah.
                         </div>
                       </div>
                     </div>
