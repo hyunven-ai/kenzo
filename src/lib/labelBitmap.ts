@@ -66,7 +66,7 @@ export function renderSingleLabelCanvas(
   }
 
   const isMini = heightDots <= 144 || widthDots <= 264; // <= 18mm height or <= 33mm width
-  const padX = isMini ? 8 : 14;
+  const padX = isMini ? 14 : 16;
   const usableWidth = widthDots - padX * 2;
 
   const hasShop = Boolean(settings.showShopName && settings.shopName);
@@ -293,11 +293,11 @@ export function renderLabelRowCanvas(
   if (columns === 2) {
     // 2-Line / 2-Kolom Stiker Berdampingan
     // Standard 80mm thermal printhead has 576 dots printable width (72mm)
-    // Left sticker spans dots 32..296 (33mm = 264 dots)
-    // Gap spans dots 296..312 (2.0mm = 16 dots)
-    // Right sticker spans dots 312..576 (33mm = 264 dots)
-    const hwBaseLeftDots = isMini ? 32 : 24;
-    const hwBaseColStrideDots = isMini ? 280 : Math.round((widthMm + 2) * 8);
+    // Left sticker spans dots 16..280 (33mm = 264 dots)
+    // Gap spans dots 280..292 (1.5mm = 12 dots)
+    // Right sticker spans dots 292..556 (33mm = 264 dots) -> safely 20 dots inside 576-dot printhead
+    const hwBaseLeftDots = isMini ? 16 : 16;
+    const hwBaseColStrideDots = isMini ? 276 : Math.round((widthMm + 2) * 8);
     const userColGapOffsetDots = (settings.columnGapMm !== undefined && settings.columnGapMm >= 1)
       ? Math.round((settings.columnGapMm - 2) * 8)
       : 0;
@@ -356,9 +356,9 @@ export function renderLabelRowCanvas(
 
 /**
  * Convert HTMLCanvasElement into 1-bit monochrome TSPL BITMAP binary stream
- * Binary polarity:
- * 1 = Black dot (heated thermal element)
- * 0 = White dot (unheated space)
+ * Note: On RPP02N / Rongta / Xprinter TSPL BITMAP firmware:
+ * 1 = White dot (unheated space)
+ * 0 = Black dot (heated thermal element)
  * MSB (Bit 7) is leftmost pixel
  */
 export function canvasToTsplBitmapBytes(canvas: HTMLCanvasElement): {
@@ -374,6 +374,8 @@ export function canvasToTsplBitmapBytes(canvas: HTMLCanvasElement): {
 
   const widthBytes = Math.ceil(width / 8);
   const data = new Uint8Array(widthBytes * height);
+  // Fill all bits with 1 (White background)
+  data.fill(0xff);
 
   const threshold = 185;
 
@@ -389,9 +391,10 @@ export function canvasToTsplBitmapBytes(canvas: HTMLCanvasElement): {
       // Luminance formula
       const gray = a < 128 ? 255 : Math.round(0.299 * r + 0.587 * g + 0.114 * b);
       if (gray < threshold) {
+        // Dark pixel -> clear bit to 0 (Black dot)
         const byteIndex = rowOffset + Math.floor(x / 8);
         const bitOffset = 7 - (x % 8);
-        data[byteIndex] |= (1 << bitOffset);
+        data[byteIndex] &= ~(1 << bitOffset);
       }
     }
   }
