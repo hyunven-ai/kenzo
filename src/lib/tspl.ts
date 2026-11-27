@@ -7,13 +7,9 @@
 import { BarcodeLabelSettings } from './barcodeSettings';
 import { LabelPrintItem } from '@/components/ui/PrintBarcodeLabel';
 import { formatRupiah } from './utils';
+import { buildTsplBitmapLabelCommands, TsplPrintOptions } from './labelBitmap';
 
-export interface TsplPrintOptions {
-  density?: number; // 1 - 15 (Default: 8)
-  speed?: number;   // 2 - 4 inch/sec (Default: 3)
-  gapMm?: number;   // Celah antar stiker (Default: 2mm)
-  sensorType?: 'gap' | 'continuous' | 'black_mark';
-}
+export type { TsplPrintOptions };
 
 /**
  * Build TSPL binary commands for a single label or a row of 2-column labels
@@ -23,6 +19,17 @@ export function buildTsplLabelCommands(
   settings: BarcodeLabelSettings,
   options: TsplPrintOptions = {}
 ): Uint8Array {
+  // Check if we should use High-Definition Canvas Bitmap (Identical to PC Print)
+  // Enabled by default unless explicitly set to 'tspl_text'
+  const engine = options.printEngine || 'graphic_hd';
+  if (typeof document !== 'undefined' && engine === 'graphic_hd') {
+    try {
+      return buildTsplBitmapLabelCommands(items, settings, options);
+    } catch (err) {
+      console.warn('Canvas TSPL Bitmap generation error, falling back to TSPL text commands:', err);
+    }
+  }
+
   const encoder = new TextEncoder();
   let script = '';
 

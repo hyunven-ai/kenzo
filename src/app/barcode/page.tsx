@@ -526,6 +526,9 @@ export default function BarcodePage() {
               <span className="badge badge-info" style={{ fontSize: 9.5 }}>
                 {labelPrinterSettings.protocol.toUpperCase()}
               </span>
+              <span className="badge badge-success" style={{ fontSize: 9.5 }}>
+                {(labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? 'Presisi HD (PC)' : 'TSPL Text'}
+              </span>
             </div>
           </div>
         </div>
@@ -933,7 +936,7 @@ export default function BarcodePage() {
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                 {labelBtPrinter?.connected
-                  ? `Format: ${labelPrinterSettings.protocol.toUpperCase()} • Density: ${labelPrinterSettings.density} • Sensor: ${labelPrinterSettings.sensorType.toUpperCase()}`
+                  ? `Format: ${labelPrinterSettings.protocol.toUpperCase()} • Mode: ${(labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? 'Presisi HD (PC)' : 'TSPL Text'} • Density: ${labelPrinterSettings.density} • Sensor: ${labelPrinterSettings.sensorType.toUpperCase()}`
                   : 'Hubungkan printer Bluetooth (Xprinter, Panda, Niimbot, dll) untuk print barcode instan dari HP/Tablet.'}
               </div>
             </div>
@@ -1786,6 +1789,89 @@ export default function BarcodePage() {
                 </div>
                 <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
                   Untuk printer kasir mini portable (POS-58 / POS-80) yang dipasangi roll stiker thermal continuous.
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* Section 2.5: Mesin Tipografi & Kualitas Cetak */}
+          <div style={{
+            background: 'var(--bg-elevated, #24242c)',
+            border: '1px solid var(--border-light, #3f3f46)',
+            borderRadius: 10,
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                🖨️ Mesin Tipografi & Kualitas Cetak
+              </div>
+              <span style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: '#10b981',
+                background: 'rgba(16, 185, 129, 0.12)',
+                padding: '2px 8px',
+                borderRadius: 4
+              }}>
+                100% Mirip Cetak PC
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <label style={{
+                border: (labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? '2px solid #10b981' : '1px solid var(--border-light, #3f3f46)',
+                background: (labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                borderRadius: 8,
+                padding: 12,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="radio"
+                    name="labelPrintEngine"
+                    value="graphic_hd"
+                    checked={(labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd'}
+                    onChange={() => setLabelPrinterSettings(p => ({ ...p, printEngine: 'graphic_hd' }))}
+                  />
+                  <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>
+                    Grafik Presisi HD (Sama Seperti PC)
+                  </strong>
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
+                  Menggunakan font TrueType kecil, rapi, dan barcode tinggi presisi yang 100% identik dengan hasil cetak PC/Windows. Mencegah teks membesar atau terpotong.
+                </span>
+              </label>
+
+              <label style={{
+                border: labelPrinterSettings.printEngine === 'tspl_text' ? '2px solid #3b82f6' : '1px solid var(--border-light, #3f3f46)',
+                background: labelPrinterSettings.printEngine === 'tspl_text' ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
+                borderRadius: 8,
+                padding: 12,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="radio"
+                    name="labelPrintEngine"
+                    value="tspl_text"
+                    checked={labelPrinterSettings.printEngine === 'tspl_text'}
+                    onChange={() => setLabelPrinterSettings(p => ({ ...p, printEngine: 'tspl_text' }))}
+                  />
+                  <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>
+                    Teks Mentah TSPL (Font ROM Printer)
+                  </strong>
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
+                  Menggunakan font bitmap internal printer (ROM Font 1). Karakter lebih besar dan monospaced bawaan firmware printer.
                 </span>
               </label>
             </div>

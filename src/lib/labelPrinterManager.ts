@@ -178,7 +178,7 @@ export async function sendRawLabelBluetooth(
     throw new Error('Saluran cetak printer label tidak tersedia.');
   }
 
-  const CHUNK_SIZE = 80;
+  const CHUNK_SIZE = 100;
   for (let offset = 0; offset < data.length; offset += CHUNK_SIZE) {
     const chunk = data.slice(offset, offset + CHUNK_SIZE);
     if (labelCharacteristic.writeValueWithoutResponse) {
@@ -192,7 +192,7 @@ export async function sendRawLabelBluetooth(
     }
 
     // Delay between packets to avoid buffer overflow on portable printer
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise(resolve => setTimeout(resolve, 15));
   }
 }
 
@@ -218,6 +218,7 @@ export async function executeLabelPrintJob(
           speed: printerSettings.speed,
           gapMm: printerSettings.gapMm,
           sensorType: printerSettings.sensorType,
+          printEngine: printerSettings.printEngine || 'graphic_hd',
         });
 
         await sendRawLabelBluetooth(rawBytes, (sent, total) => {
@@ -250,6 +251,7 @@ export async function executeLabelPrintJob(
         speed: printerSettings.speed,
         gapMm: printerSettings.gapMm,
         sensorType: printerSettings.sensorType,
+        printEngine: printerSettings.printEngine || 'graphic_hd',
       });
 
       // Encode as Base64 for RawBT Intent
@@ -322,6 +324,7 @@ export async function executeTestLabelPrint(
         speed: printerSettings.speed,
         gapMm: printerSettings.gapMm,
         sensorType: printerSettings.sensorType,
+        printEngine: printerSettings.printEngine || 'graphic_hd',
       });
 
       await sendRawLabelBluetooth(rawBytes);

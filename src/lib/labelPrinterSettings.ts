@@ -5,6 +5,7 @@
 
 export type LabelPrinterConnectionType = 'bluetooth_ble' | 'rawbt' | 'browser';
 export type LabelPrinterProtocol = 'tspl' | 'escpos_raster';
+export type LabelPrintEngine = 'graphic_hd' | 'tspl_text';
 export type LabelSensorType = 'gap' | 'continuous' | 'black_mark';
 
 export interface LabelPrinterSettings {
@@ -12,6 +13,7 @@ export interface LabelPrinterSettings {
   printerId: string;
   connectionType: LabelPrinterConnectionType;
   protocol: LabelPrinterProtocol;
+  printEngine: LabelPrintEngine; // Default: 'graphic_hd' (Rekomendasi - Presisi & Rapi Sama Seperti Cetak PC)
   density: number;        // 1 - 15 (Default: 8)
   speed: number;          // 2 - 4 inch/sec (Default: 3)
   gapMm: number;          // Celah stiker (Default: 2)
@@ -24,6 +26,7 @@ export const DEFAULT_LABEL_PRINTER_SETTINGS: LabelPrinterSettings = {
   printerId: '',
   connectionType: 'bluetooth_ble',
   protocol: 'tspl',
+  printEngine: 'graphic_hd',
   density: 8,
   speed: 3,
   gapMm: 2,
@@ -38,7 +41,13 @@ export function getLabelPrinterSettings(): LabelPrinterSettings {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return DEFAULT_LABEL_PRINTER_SETTINGS;
   try {
-    return { ...DEFAULT_LABEL_PRINTER_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_LABEL_PRINTER_SETTINGS,
+      ...parsed,
+      // Ensure printEngine defaults to graphic_hd if missing from old saved state
+      printEngine: parsed.printEngine || 'graphic_hd',
+    };
   } catch {
     return DEFAULT_LABEL_PRINTER_SETTINGS;
   }
