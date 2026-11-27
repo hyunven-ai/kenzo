@@ -61,12 +61,12 @@ export default function PrintBarcodeLabel({
   // Compute adaptive font sizes and barcode height based on label dimensions
   const isMini = heightMm <= 18 || widthMm <= 33;
   const contentHeightMm = isContinuous ? heightMm : (heightMm <= 18 ? heightMm - 1.2 : heightMm - 0.4);
-  const shopFontSize = isMini ? 5.6 : heightMm <= 30 ? 9 : 10.5;
-  const itemFontSize = isMini ? 5.8 : heightMm <= 30 ? 8 : 9.5;
-  const barcodeHeight = isMini ? 19 : heightMm <= 30 ? 28 : 36;
+  const shopFontSize = isMini ? 4.8 : heightMm <= 30 ? 9 : 10.5;
+  const itemFontSize = isMini ? 5.0 : heightMm <= 30 ? 8 : 9.5;
+  const barcodeHeight = isMini ? 26 : heightMm <= 30 ? 28 : 36;
   const barcodeWidth = isMini ? 0.85 : widthMm <= 33 ? 1.1 : widthMm <= 40 ? 1.35 : 1.55;
-  const priceFontSize = isMini ? 7.8 : heightMm <= 30 ? 11 : 13;
-  const codeFontSize = isMini ? 7.0 : 8.5;
+  const priceFontSize = isMini ? 6.5 : heightMm <= 30 ? 11 : 13;
+  const codeFontSize = isMini ? 6.2 : 8.5;
 
   // Group into pairs if 2 columns (2 Line)
   const rows: (LabelPrintItem | null)[][] = [];

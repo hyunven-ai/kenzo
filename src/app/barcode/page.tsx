@@ -999,12 +999,12 @@ export default function BarcodePage() {
                         Kolom #{colNum}
                       </div>
                       {settings.showShopName && settings.shopName && (
-                        <div style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
+                        <div style={{ fontSize: 8, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
                           {settings.shopName}
                         </div>
                       )}
                       {settings.showItemName && (
-                        <div style={{ fontSize: 8.5, fontWeight: 600, lineHeight: 1.15, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
+                        <div style={{ fontSize: 7.5, fontWeight: 600, lineHeight: 1.1, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
                           {previewSample.nama}
                         </div>
                       )}
@@ -1012,21 +1012,21 @@ export default function BarcodePage() {
                         <BarcodeGenerator
                           value={previewSample.barcode || 'BRG-SAMPLE'}
                           format={settings.barcodeFormat}
-                          width={0.85}
-                          height={22}
+                          width={0.9}
+                          height={28}
                           displayValue={false}
                         />
                       </div>
                       {/* Kode Barcode & Harga Jual Sejajar Rapi */}
-                      <div style={{ display: 'flex', justifyContent: settings.showBarcodeText && (settings.showPrice && previewSample.harga_jual > 0) ? 'space-between' : 'center', alignItems: 'baseline', width: '100%', marginTop: 3, padding: '0 4px' }}>
+                      <div style={{ display: 'flex', justifyContent: settings.showBarcodeText && (settings.showPrice && previewSample.harga_jual > 0) ? 'space-between' : 'center', alignItems: 'baseline', width: '100%', marginTop: 2, padding: '0 2px' }}>
                         {settings.showBarcodeText && (
-                          <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace", fontSize: 10, fontWeight: 900, letterSpacing: '0.01em', color: '#000000' }}>
+                          <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace", fontSize: 8.5, fontWeight: 800, letterSpacing: '0.01em', color: '#000000' }}>
                             {previewSample.barcode || 'BRG-SAMPLE'}
                           </div>
                         )}
                         {settings.showPrice && previewSample.harga_jual > 0 && (
-                          <div style={{ fontSize: 11, fontWeight: 900, color: '#000000' }}>
-                            {formatRupiah(previewSample.harga_jual)}
+                          <div style={{ fontSize: 8.5, fontWeight: 800, color: '#000000' }}>
+                            {'Rp' + previewSample.harga_jual.toLocaleString('id-ID')}
                           </div>
                         )}
                       </div>
