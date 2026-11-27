@@ -193,6 +193,7 @@ export default function BarcodePage() {
       heightMm: preset.heightMm,
       columns: preset.columns || 1,
       columnGapMm: preset.columnGapMm || 2,
+      sideMarginMm: preset.sideMarginMm ?? (preset.columns === 2 ? 3.5 : 0),
       offsetYMm: preset.offsetYMm ?? 0,
       offsetXMm: preset.offsetXMm ?? 0,
       paperMode: 'roll_sticker', // Preset stiker otomatis menggunakan Roll Stiker agar pas di gap
@@ -1462,7 +1463,7 @@ export default function BarcodePage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
                       <span>Margin Tepi Kiri Kertas Roll:</span>
                       <strong style={{ color: '#38bdf8' }}>
-                        {settings.sideMarginMm ?? 2} mm
+                        {settings.sideMarginMm ?? 3.5} mm
                       </strong>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -1470,16 +1471,16 @@ export default function BarcodePage() {
                         type="button"
                         className="btn btn-secondary btn-sm"
                         style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
-                        onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 2) - 0.5).toFixed(1))))}
+                        onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 3.5) - 0.5).toFixed(1))))}
                       >
                         -
                       </button>
                       <input
                         type="range"
                         min={0}
-                        max={6}
+                        max={8}
                         step={0.5}
-                        value={settings.sideMarginMm ?? 2}
+                        value={settings.sideMarginMm ?? 3.5}
                         onChange={e => handleUpdateSetting('sideMarginMm', parseFloat(e.target.value) || 0)}
                         style={{ flex: 1 }}
                       />
@@ -1487,13 +1488,13 @@ export default function BarcodePage() {
                         type="button"
                         className="btn btn-secondary btn-sm"
                         style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
-                        onClick={() => handleUpdateSetting('sideMarginMm', Math.min(6, Number(((settings.sideMarginMm ?? 2) + 0.5).toFixed(1))))}
+                        onClick={() => handleUpdateSetting('sideMarginMm', Math.min(8, Number(((settings.sideMarginMm ?? 3.5) + 0.5).toFixed(1))))}
                       >
                         +
                       </button>
                     </div>
                     <div style={{ fontSize: 9, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      Jarak dari tepi kiri kertas roll ke stiker pertama (Default: 2.0 mm). Tambahkan jika huruf di tepi kiri terpotong.
+                      Jarak dari tepi kiri kertas roll ke stiker pertama (Rekomendasi: 3.5 - 4.0 mm). Mencegah huruf awal &amp; akhir terpotong di tepi stiker.
                     </div>
                   </div>
                 )}
