@@ -14,6 +14,21 @@ import {
   getBarcodeLabelSettings,
   saveBarcodeLabelSettings,
 } from '@/lib/barcodeSettings';
+import {
+  getLabelPrinterSettings,
+  saveLabelPrinterSettings,
+  LabelPrinterSettings,
+  DEFAULT_LABEL_PRINTER_SETTINGS,
+} from '@/lib/labelPrinterSettings';
+import {
+  connectLabelBluetoothPrinter,
+  disconnectLabelBluetoothPrinter,
+  getActiveLabelBluetoothPrinter,
+  executeLabelPrintJob,
+  executeTestLabelPrint,
+  LabelBluetoothInfo,
+} from '@/lib/labelPrinterManager';
+import { isWebBluetoothSupported } from '@/lib/bluetoothPrinter';
 import type { MsBarang, MsKategori } from '@/lib/types';
 
 export default function BarcodePage() {
@@ -41,6 +56,16 @@ export default function BarcodePage() {
   const [customHeightStr, setCustomHeightStr] = useState<string>('30');
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [singlePrintItem, setSinglePrintItem] = useState<MsBarang | null>(null);
+
+  // Label Printer Settings & Connection State
+  const [printerModalOpen, setPrinterModalOpen] = useState(false);
+  const [labelPrinterSettings, setLabelPrinterSettings] = useState<LabelPrinterSettings>(DEFAULT_LABEL_PRINTER_SETTINGS);
+  const [labelBtPrinter, setLabelBtPrinter] = useState<LabelBluetoothInfo | null>(null);
+  const [connectingLabelBt, setConnectingLabelBt] = useState(false);
+  const [bluetoothLabelError, setBluetoothLabelError] = useState<string | null>(null);
+  const [isPrintingDirect, setIsPrintingDirect] = useState(false);
+  const [printProgressPct, setPrintProgressPct] = useState<number | null>(null);
+  const [printToastMsg, setPrintToastMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   // Active print queue for physical printing
   const [printQueue, setPrintQueue] = useState<LabelPrintItem[]>([]);
@@ -75,6 +100,20 @@ export default function BarcodePage() {
     setCustomWidthStr(String(s.widthMm));
     setCustomHeightStr(String(s.heightMm));
     loadData();
+
+    // Inisialisasi status printer label & daftarkan listener
+    const refreshPrinterInfo = () => {
+      setLabelPrinterSettings(getLabelPrinterSettings());
+      setLabelBtPrinter(getActiveLabelBluetoothPrinter());
+    };
+    refreshPrinterInfo();
+
+    window.addEventListener('label-printer-settings-updated', refreshPrinterInfo);
+    window.addEventListener('label-printer-status-changed', refreshPrinterInfo);
+    return () => {
+      window.removeEventListener('label-printer-settings-updated', refreshPrinterInfo);
+      window.removeEventListener('label-printer-status-changed', refreshPrinterInfo);
+    };
   }, []);
 
   // Filtered product items
@@ -254,6 +293,100 @@ export default function BarcodePage() {
     setPreviewModalOpen(true);
   };
 
+  const showToast = (text: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setPrintToastMsg({ text, type });
+    setTimeout(() => setPrintToastMsg(null), 4000);
+  };
+
+  const handleConnectBluetooth = async () => {
+    setConnectingLabelBt(true);
+    setBluetoothLabelError(null);
+    try {
+      const info = await connectLabelBluetoothPrinter();
+      showToast(`Printer "${info.name}" berhasil terhubung!`, 'success');
+    } catch (err: any) {
+      if (err.name !== 'NotFoundError') {
+        setBluetoothLabelError(err.message || 'Gagal memindai perangkat Bluetooth.');
+      }
+    } finally {
+      setConnectingLabelBt(false);
+    }
+  };
+
+  const handleDisconnectBluetooth = async () => {
+    try {
+      await disconnectLabelBluetoothPrinter();
+      showToast('Koneksi printer label diputuskan.', 'info');
+    } catch (err: any) {
+      console.error('Gagal disconnect printer label:', err);
+    }
+  };
+
+  const handleDirectPrintBluetooth = async (targetQueue?: LabelPrintItem[]) => {
+    const queueToPrint = targetQueue || (printQueue.length > 0 ? printQueue : (previewSample ? [
+      {
+        id: previewSample.id || 0,
+        barcode: previewSample.barcode || 'KZ-SAMPLE',
+        nama: previewSample.nama || 'Contoh Produk',
+        harga_jual: previewSample.harga_jual || 0,
+        kategori: previewSample.kategori,
+        warna: previewSample.warna,
+        ukuran: previewSample.ukuran,
+        qtyPrint: 1,
+      }
+    ] : []));
+
+    if (queueToPrint.length === 0) {
+      showToast('Pilih minimal 1 produk untuk dicetak.', 'error');
+      return;
+    }
+
+    setIsPrintingDirect(true);
+    setPrintProgressPct(0);
+    try {
+      const res = await executeLabelPrintJob(
+        queueToPrint,
+        settings,
+        labelPrinterSettings,
+        (pct) => setPrintProgressPct(pct)
+      );
+
+      if (res.success) {
+        showToast(res.message, 'success');
+        setPreviewModalOpen(false);
+      } else {
+        showToast(res.message + (res.error ? `: ${res.error}` : ''), 'error');
+      }
+    } catch (err: any) {
+      showToast(`Gagal mencetak: ${err.message}`, 'error');
+    } finally {
+      setIsPrintingDirect(false);
+      setPrintProgressPct(null);
+    }
+  };
+
+  const handleTestPrintLabel = async () => {
+    setIsPrintingDirect(true);
+    try {
+      const res = await executeTestLabelPrint(settings, labelPrinterSettings);
+      if (res.success) {
+        showToast(res.message, 'success');
+      } else {
+        showToast(res.message + (res.error ? `: ${res.error}` : ''), 'error');
+      }
+    } catch (err: any) {
+      showToast(`Gagal tes cetak: ${err.message}`, 'error');
+    } finally {
+      setIsPrintingDirect(false);
+    }
+  };
+
+  const handleSavePrinterSettings = (newSettings: Partial<LabelPrinterSettings>) => {
+    const updated = saveLabelPrinterSettings(newSettings);
+    setLabelPrinterSettings(updated);
+    showToast('Pengaturan printer label tersimpan!', 'success');
+  };
+
   const executeThermalPrint = () => {
     setPreviewModalOpen(false);
     setTimeout(() => {
@@ -309,6 +442,27 @@ export default function BarcodePage() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {/* Tombol Printer Khusus Label */}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setPrinterModalOpen(true)}
+            id="btn-label-printer-header"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              border: labelBtPrinter?.connected ? '1.5px solid #22c55e' : '1px solid var(--border-color)',
+              background: labelBtPrinter?.connected ? 'rgba(34, 197, 94, 0.1)' : undefined,
+              color: labelBtPrinter?.connected ? '#22c55e' : undefined,
+              fontWeight: 600,
+            }}
+            title="Kelola koneksi Bluetooth printer khusus label barcode"
+          >
+            <span>{labelBtPrinter?.connected ? '🟢' : '🔌'}</span>
+            <span>{labelBtPrinter?.connected ? labelBtPrinter.name : 'Printer Label'}</span>
+          </button>
+
           <button
             type="button"
             className="btn btn-secondary"
@@ -354,12 +508,24 @@ export default function BarcodePage() {
           </div>
         </div>
 
-        <div className="card card-body" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div
+          className="card card-body"
+          onClick={() => setPrinterModalOpen(true)}
+          style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer', transition: 'border-color 0.2s' }}
+          title="Klik untuk membuka pengaturan printer label"
+        >
           <div style={{ fontSize: 32, background: 'rgba(245, 158, 11, 0.1)', padding: 10, borderRadius: 10 }}>🖨️</div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Ukuran Label Aktif</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Printer Label & Ukuran</div>
             <div style={{ fontSize: 18, fontWeight: 800 }}>{settings.widthMm} × {settings.heightMm} mm</div>
-            <span className="badge badge-info" style={{ fontSize: 10, padding: '2px 6px', marginTop: 2 }}>Thermal Roll</span>
+            <div style={{ display: 'flex', gap: 5, marginTop: 4, flexWrap: 'wrap' }}>
+              <span className={`badge ${labelBtPrinter?.connected ? 'badge-success' : 'badge-gray'}`} style={{ fontSize: 9.5 }}>
+                {labelBtPrinter?.connected ? `🟢 ${labelBtPrinter.name}` : '⚪ Belum Terhubung'}
+              </span>
+              <span className="badge badge-info" style={{ fontSize: 9.5 }}>
+                {labelPrinterSettings.protocol.toUpperCase()}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -674,33 +840,53 @@ export default function BarcodePage() {
             >
               Tutup
             </button>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn btn-primary"
                 onClick={() => {
                   saveBarcodeLabelSettings(settings);
-                  alert('Format label tersimpan otomatis!');
+                  showToast('Format label tersimpan otomatis!', 'success');
                 }}
               >
                 💾 Simpan Format
               </button>
-              {printQueue.length > 0 ? (
+
+              {/* Tombol Cetak Bluetooth Langsung (TSPL / BLE) */}
+              {labelBtPrinter?.connected ? (
                 <button
                   type="button"
                   className="btn btn-success"
-                  onClick={executeThermalPrint}
-                  style={{ fontWeight: 700, padding: '9px 20px', display: 'flex', alignItems: 'center', gap: 8 }}
-                  id="btn-confirm-print-thermal"
+                  onClick={() => handleDirectPrintBluetooth()}
+                  disabled={isPrintingDirect}
+                  style={{ fontWeight: 700, padding: '9px 18px', display: 'flex', alignItems: 'center', gap: 8, background: '#16a34a' }}
+                  id="btn-confirm-print-bluetooth"
                 >
-                  <span>🖨️</span>
-                  <span>Cetak ke Printer ({printQueue.reduce((acc, cur) => acc + (cur.qtyPrint || 1), 0)} Stiker)</span>
+                  <span>{isPrintingDirect ? '⏳' : '🔵'}</span>
+                  <span>
+                    {isPrintingDirect
+                      ? `Mengirim Data (${printProgressPct ?? 0}%)...`
+                      : `Cetak Bluetooth (${printQueue.length > 0 ? printQueue.reduce((acc, cur) => acc + (cur.qtyPrint || 1), 0) : 1} Stiker)`}
+                  </span>
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="btn btn-success"
-                  onClick={() => {
+                  className="btn btn-secondary"
+                  onClick={() => setPrinterModalOpen(true)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, borderColor: '#3b82f6', color: '#60a5fa' }}
+                >
+                  <span>🔌</span>
+                  <span>Hubungkan Bluetooth</span>
+                </button>
+              )}
+
+              {/* Tombol Cetak Browser Fallback */}
+              <button
+                type="button"
+                className={labelBtPrinter?.connected ? "btn btn-outline" : "btn btn-success"}
+                onClick={() => {
+                  if (printQueue.length === 0) {
                     const sampleQueue: LabelPrintItem[] = [{
                       id: previewSample.id || 0,
                       barcode: previewSample.barcode || 'KZ-SAMPLE',
@@ -712,18 +898,54 @@ export default function BarcodePage() {
                       qtyPrint: 1,
                     }];
                     setPrintQueue(sampleQueue);
-                    executeThermalPrint();
-                  }}
-                  style={{ fontWeight: 700, padding: '9px 20px', display: 'flex', alignItems: 'center', gap: 8 }}
-                >
-                  <span>🖨️</span>
-                  <span>Tes Cetak 1 Lembar</span>
-                </button>
-              )}
+                  }
+                  executeThermalPrint();
+                }}
+                style={{ fontWeight: 600, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 6 }}
+                id="btn-confirm-print-browser"
+              >
+                <span>🌐</span>
+                <span>Dialog Browser (PDF)</span>
+              </button>
             </div>
           </div>
         }
       >
+        {/* Status Printer Banner inside Modal */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          background: labelBtPrinter?.connected ? 'rgba(34, 197, 94, 0.1)' : 'var(--bg-elevated, #24242c)',
+          border: labelBtPrinter?.connected ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid var(--border-light, #3f3f46)',
+          borderRadius: 8,
+          padding: '10px 14px',
+          marginBottom: 16,
+          flexWrap: 'wrap',
+          gap: 10,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 20 }}>{labelBtPrinter?.connected ? '🖨️' : '🔌'}</span>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: labelBtPrinter?.connected ? '#22c55e' : 'var(--text-primary)' }}>
+                {labelBtPrinter?.connected ? `Printer Label: ${labelBtPrinter.name}` : 'Printer Label Bluetooth Belum Terhubung'}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                {labelBtPrinter?.connected
+                  ? `Format: ${labelPrinterSettings.protocol.toUpperCase()} • Density: ${labelPrinterSettings.density} • Sensor: ${labelPrinterSettings.sensorType.toUpperCase()}`
+                  : 'Hubungkan printer Bluetooth (Xprinter, Panda, Niimbot, dll) untuk print barcode instan dari HP/Tablet.'}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setPrinterModalOpen(true)}
+            style={{ fontSize: 12, padding: '5px 12px' }}
+          >
+            ⚙️ Kelola Printer
+          </button>
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 20, alignItems: 'start' }}>
           {/* Kolom Kiri: Live Visual Sticker Preview */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, background: 'var(--bg-elevated)', padding: 16, borderRadius: 12 }}>
@@ -1280,6 +1502,308 @@ export default function BarcodePage() {
           </div>
         </div>
       </Modal>
+
+      {/* Modal: Pengaturan & Koneksi Printer Khusus Label */}
+      <Modal
+        isOpen={printerModalOpen}
+        onClose={() => setPrinterModalOpen(false)}
+        title="🖨️ Pengaturan & Koneksi Printer Khusus Label"
+        size="lg"
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPrinterModalOpen(false)}
+            >
+              Tutup
+            </button>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleTestPrintLabel}
+                disabled={isPrintingDirect}
+                style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}
+                id="btn-test-print-label"
+              >
+                <span>🎯</span>
+                <span>{isPrintingDirect ? 'Mengirim Tes...' : 'Tes Cetak 1 Label'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  handleSavePrinterSettings(labelPrinterSettings);
+                  setPrinterModalOpen(false);
+                }}
+                style={{ fontWeight: 700 }}
+              >
+                💾 Simpan & Selesai
+              </button>
+            </div>
+          </div>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {/* Section 1: Koneksi Bluetooth BLE (HP / Tablet) */}
+          <div style={{
+            background: 'var(--bg-elevated, #24242c)',
+            border: '1px solid var(--border-light, #3f3f46)',
+            borderRadius: 10,
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 20 }}>📶</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Koneksi Bluetooth Thermal (HP / Tablet)
+                </span>
+              </div>
+              <span className={`badge ${labelBtPrinter?.connected ? 'badge-success' : 'badge-gray'}`} style={{ fontSize: 11 }}>
+                {labelBtPrinter?.connected ? '🟢 Terhubung' : '⚪ Belum Terhubung'}
+              </span>
+            </div>
+
+            {labelBtPrinter?.connected ? (
+              <div style={{
+                background: 'rgba(34, 197, 94, 0.1)',
+                border: '1px solid rgba(34, 197, 94, 0.3)',
+                padding: '12px 14px',
+                borderRadius: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10
+              }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: '#22c55e' }}>
+                    {labelBtPrinter.name}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                    Device ID: {labelBtPrinter.id || 'Web Bluetooth Active'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleDisconnectBluetooth}
+                  style={{ color: '#ef4444', borderColor: '#ef4444', fontSize: 12 }}
+                >
+                  🔌 Putuskan Koneksi
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Hubungkan printer thermal stiker barcode Anda via Web Bluetooth secara instan dari Google Chrome di HP Android, Tablet, atau PC tanpa instal driver/aplikasi tambahan.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleConnectBluetooth}
+                  disabled={connectingLabelBt}
+                  style={{
+                    alignSelf: 'flex-start',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontWeight: 700,
+                    padding: '9px 18px',
+                    background: '#2563eb'
+                  }}
+                  id="btn-scan-bluetooth-label"
+                >
+                  <span>{connectingLabelBt ? '⏳' : '🔍'}</span>
+                  <span>{connectingLabelBt ? 'Memindai Bluetooth...' : 'Cari & Hubungkan Printer Bluetooth'}</span>
+                </button>
+              </div>
+            )}
+
+            {bluetoothLabelError && (
+              <div style={{
+                background: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.4)',
+                color: '#f87171',
+                padding: '10px 14px',
+                borderRadius: 8,
+                fontSize: 12,
+              }}>
+                ⚠️ {bluetoothLabelError}
+              </div>
+            )}
+          </div>
+
+          {/* Section 2: Bahasa Perintah Mesin (Protokol Printer) */}
+          <div style={{
+            background: 'var(--bg-elevated, #24242c)',
+            border: '1px solid var(--border-light, #3f3f46)',
+            borderRadius: 10,
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12
+          }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+              ⚙️ Bahasa Perintah & Format Printer
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <label style={{
+                border: labelPrinterSettings.protocol === 'tspl' ? '2px solid #3b82f6' : '1px solid var(--border-light, #3f3f46)',
+                background: labelPrinterSettings.protocol === 'tspl' ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
+                borderRadius: 8,
+                padding: 12,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="radio"
+                    name="labelProtocol"
+                    value="tspl"
+                    checked={labelPrinterSettings.protocol === 'tspl'}
+                    onChange={() => setLabelPrinterSettings(p => ({ ...p, protocol: 'tspl' }))}
+                  />
+                  <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>TSPL-2 (Rekomendasi Utama)</strong>
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
+                  Standar printer label stiker (Xprinter, Panda, Kassen, Blueprint, Rongta). Barcode vektor tajam dan presisi sensor gap.
+                </span>
+              </label>
+
+              <label style={{
+                border: labelPrinterSettings.protocol === 'escpos_raster' ? '2px solid #3b82f6' : '1px solid var(--border-light, #3f3f46)',
+                background: labelPrinterSettings.protocol === 'escpos_raster' ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
+                borderRadius: 8,
+                padding: 12,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="radio"
+                    name="labelProtocol"
+                    value="escpos_raster"
+                    checked={labelPrinterSettings.protocol === 'escpos_raster'}
+                    onChange={() => setLabelPrinterSettings(p => ({ ...p, protocol: 'escpos_raster' }))}
+                  />
+                  <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>ESC/POS Raster Bitmap</strong>
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
+                  Untuk printer kasir mini portable (POS-58 / POS-80) yang dipasangi roll stiker thermal continuous.
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* Section 3: Kalibrasi Cetak (Density, Speed, Gap) */}
+          <div style={{
+            background: 'var(--bg-elevated, #24242c)',
+            border: '1px solid var(--border-light, #3f3f46)',
+            borderRadius: 10,
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14
+          }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+              🎯 Kalibrasi Mesin Cetak Label
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+              {/* Density / Kegelapan */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Tingkat Kegelapan (Density)
+                  </label>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>
+                    Level {labelPrinterSettings.density}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="15"
+                  step="1"
+                  value={labelPrinterSettings.density}
+                  onChange={e => setLabelPrinterSettings(p => ({ ...p, density: parseInt(e.target.value) || 8 }))}
+                  style={{ width: '100%', cursor: 'pointer' }}
+                />
+                <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  Rekomendasi: 8 (Naikkan jika cetakan barcode tipis).
+                </div>
+              </div>
+
+              {/* Kecepatan Cetak */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4, display: 'block' }}>
+                  Kecepatan Cetak (Speed)
+                </label>
+                <select
+                  className="form-control"
+                  value={labelPrinterSettings.speed}
+                  onChange={e => setLabelPrinterSettings(p => ({ ...p, speed: parseInt(e.target.value) || 3 }))}
+                  style={{ width: '100%', height: 38, fontSize: 12.5 }}
+                >
+                  <option value={2}>2 inch/detik (Lambat - Sangat Tajam)</option>
+                  <option value={3}>3 inch/detik (Standar Seimbang)</option>
+                  <option value={4}>4 inch/detik (Cepat)</option>
+                </select>
+              </div>
+
+              {/* Sensor Media */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4, display: 'block' }}>
+                  Sensor Kertas Stiker
+                </label>
+                <select
+                  className="form-control"
+                  value={labelPrinterSettings.sensorType}
+                  onChange={e => setLabelPrinterSettings(p => ({ ...p, sensorType: e.target.value as any }))}
+                  style={{ width: '100%', height: 38, fontSize: 12.5 }}
+                >
+                  <option value="gap">Gap Sensor (Celah Stiker 2mm)</option>
+                  <option value="continuous">Continuous (Roll Stiker Tanpa Celah)</option>
+                  <option value="black_mark">Black Mark (Garis Hitam)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Floating Toast Notification */}
+      {printToastMsg && (
+        <div style={{
+          position: 'fixed',
+          top: 20,
+          right: 20,
+          background: printToastMsg.type === 'success' ? '#15803d' : printToastMsg.type === 'error' ? '#b91c1c' : '#1d4ed8',
+          color: '#ffffff',
+          padding: '12px 18px',
+          borderRadius: 8,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+          zIndex: 9999,
+          fontSize: 13,
+          fontWeight: 600,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          animation: 'fadeIn 0.2s ease',
+        }}>
+          <span>{printToastMsg.type === 'success' ? '✅' : printToastMsg.type === 'error' ? '❌' : 'ℹ️'}</span>
+          <span>{printToastMsg.text}</span>
+        </div>
+      )}
 
       {/* Dedicated Invisible Print Stage Component */}
       <PrintBarcodeLabel
