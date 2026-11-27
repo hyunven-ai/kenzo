@@ -1341,11 +1341,13 @@ export default function BarcodePage() {
 
             {/* Nama Toko */}
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" style={{ fontSize: 12 }}>Nama Toko pada Stiker</label>
+              <label className="form-label" style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4, color: 'var(--text-primary)' }}>
+                🏪 Nama Toko pada Stiker:
+              </label>
               <input
                 type="text"
                 className="form-control"
-                style={{ height: 36, fontSize: 13 }}
+                style={{ height: 38, fontSize: 13 }}
                 value={settings.shopName}
                 onChange={e => handleUpdateSetting('shopName', e.target.value)}
                 placeholder="Contoh: Kenzo Store"
@@ -1375,7 +1377,7 @@ export default function BarcodePage() {
               <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginBottom: 8, lineHeight: 1.3 }}>
                 Gunakan jika hasil print teks sedikit terlalu naik / turun melewati batas fisik stiker:
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
                     <span>Geser Vertikal (Y):</span>
@@ -1383,11 +1385,11 @@ export default function BarcodePage() {
                       {(settings.offsetYMm || 0) > 0 ? `+${settings.offsetYMm}` : (settings.offsetYMm || 0)} mm
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                      style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                       onClick={() => handleUpdateSetting('offsetYMm', Math.max(-5, Number(((settings.offsetYMm || 0) - 0.5).toFixed(1))))}
                       title="Geser ke Atas (-)"
                     >
@@ -1400,12 +1402,12 @@ export default function BarcodePage() {
                       step={0.5}
                       value={settings.offsetYMm || 0}
                       onChange={e => handleUpdateSetting('offsetYMm', parseFloat(e.target.value))}
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 0 }}
                     />
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                      style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                       onClick={() => handleUpdateSetting('offsetYMm', Math.min(5, Number(((settings.offsetYMm || 0) + 0.5).toFixed(1))))}
                       title="Geser ke Bawah (+)"
                     >
@@ -1424,11 +1426,11 @@ export default function BarcodePage() {
                       {(settings.offsetXMm || 0) > 0 ? `+${settings.offsetXMm}` : (settings.offsetXMm || 0)} mm
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                      style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                       onClick={() => handleUpdateSetting('offsetXMm', Math.max(-5, Number(((settings.offsetXMm || 0) - 0.5).toFixed(1))))}
                       title="Geser ke Kiri (-)"
                     >
@@ -1441,12 +1443,12 @@ export default function BarcodePage() {
                       step={0.5}
                       value={settings.offsetXMm || 0}
                       onChange={e => handleUpdateSetting('offsetXMm', parseFloat(e.target.value))}
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 0 }}
                     />
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                      style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                       onClick={() => handleUpdateSetting('offsetXMm', Math.min(5, Number(((settings.offsetXMm || 0) + 0.5).toFixed(1))))}
                       title="Geser ke Kanan (+)"
                     >
@@ -1459,8 +1461,8 @@ export default function BarcodePage() {
                 </div>
 
                 {settings.columns === 2 && (
-                  <div style={{ gridColumn: 'span 2', borderTop: '1px solid var(--border-light, #3f3f46)', paddingTop: 8, marginTop: 4 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border-light, #3f3f46)', paddingTop: 10, marginTop: 4 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
                           <span>Margin Tepi Kiri Kertas Roll:</span>
@@ -1468,11 +1470,11 @@ export default function BarcodePage() {
                             {settings.sideMarginMm ?? 3.5} mm
                           </strong>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                             onClick={() => handleUpdateSetting('sideMarginMm', Math.max(0, Number(((settings.sideMarginMm ?? 3.5) - 0.5).toFixed(1))))}
                           >
                             -
@@ -1484,12 +1486,12 @@ export default function BarcodePage() {
                             step={0.5}
                             value={settings.sideMarginMm ?? 3.5}
                             onChange={e => handleUpdateSetting('sideMarginMm', parseFloat(e.target.value) || 0)}
-                            style={{ flex: 1 }}
+                            style={{ flex: 1, minWidth: 0 }}
                           />
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                             onClick={() => handleUpdateSetting('sideMarginMm', Math.min(8, Number(((settings.sideMarginMm ?? 3.5) + 0.5).toFixed(1))))}
                           >
                             +
@@ -1507,11 +1509,11 @@ export default function BarcodePage() {
                             {settings.columnGapMm ?? 1.5} mm
                           </strong>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                             onClick={() => handleUpdateSetting('columnGapMm', Math.max(0.5, Number(((settings.columnGapMm ?? 1.5) - 0.5).toFixed(1))))}
                           >
                             -
@@ -1523,12 +1525,12 @@ export default function BarcodePage() {
                             step={0.5}
                             value={settings.columnGapMm ?? 1.5}
                             onChange={e => handleUpdateSetting('columnGapMm', parseFloat(e.target.value) || 1.5)}
-                            style={{ flex: 1 }}
+                            style={{ flex: 1, minWidth: 0 }}
                           />
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            style={{ padding: '2px 8px', fontSize: 12, height: 28 }}
+                            style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
                             onClick={() => handleUpdateSetting('columnGapMm', Math.min(5, Number(((settings.columnGapMm ?? 1.5) + 0.5).toFixed(1))))}
                           >
                             +
