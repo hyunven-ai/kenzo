@@ -252,7 +252,7 @@ export function buildHybridTsplLabelCommands(
     : (columns === 2 ? 0 : 0);
 
   const totalWidthMm = columns === 2
-    ? Math.min(72, Math.round(sideMarginMm * 2 + widthMm * 2 + columnGapMm))
+    ? Math.min(72, Math.max(72, Math.round(sideMarginMm * 2 + widthMm * 2 + columnGapMm + 4)))
     : Math.round(sideMarginMm * 2 + widthMm);
 
   const density = options.density ?? 8;
@@ -307,8 +307,10 @@ export function buildHybridTsplLabelCommands(
   let rowWidthDots = 0;
 
   if (columns === 2) {
-    const hwBaseLeftDots = isMini ? 8 : 16;
-    const hwBaseColStrideDots = isMini ? 270 : Math.round((widthMm + 2) * 8);
+    // Pada Iware RPP02N, REFERENCE 0,0 berada ~2.5mm (20 dot) di kiri tepi stiker 1.
+    // Kolom 1 mulai di 28 dot, Kolom 2 mulai di 28 + 276 = 304 dot (berakhir di 568 < 576 printhead).
+    const hwBaseLeftDots = isMini ? 28 : 24;
+    const hwBaseColStrideDots = isMini ? 276 : Math.round((widthMm + 2) * 8);
     const userColGapOffsetDots = (settings.columnGapMm !== undefined && settings.columnGapMm >= 1)
       ? Math.round((settings.columnGapMm - 2) * 8)
       : 0;
@@ -316,7 +318,7 @@ export function buildHybridTsplLabelCommands(
     const leftStartX = Math.max(0, hwBaseLeftDots + userSideMarginDots + refX);
     const rightStartX = leftStartX + hwBaseColStrideDots + userColGapOffsetDots;
     colPositionsX = [leftStartX, rightStartX];
-    rowWidthDots = Math.ceil(Math.max(totalWidthMm * 8, rightStartX + labelWidthDots) / 8) * 8;
+    rowWidthDots = Math.ceil(Math.max(576, rightStartX + labelWidthDots) / 8) * 8;
   } else {
     const singleStartX = Math.max(0, userSideMarginDots + refX);
     colPositionsX = [singleStartX];
@@ -379,8 +381,10 @@ export function buildHybridTsplLabelCommands(
       const narrowBar = isMini ? (canUseNarrow2 ? 2 : 1) : (widthMm >= 50 ? 2 : 1);
       const wideBar = narrowBar * 2;
 
-      // Guard lebar CODE128 agar tidak meluber ke kolom berikutnya
-      const estBcWidth = (barcodeVal.length + 3) * (narrowBar * 11) + 4;
+      // Estimasi akurat lebar CODE128 (memperhitungkan kompresi Subset C untuk pasangan digit angka)
+      const digitPairs = (barcodeVal.match(/\d{2}/g) || []).length;
+      const effectiveSymbols = barcodeVal.length - digitPairs + 3;
+      const estBcWidth = effectiveSymbols * (narrowBar * 11) + 4;
       const maxBcSpace = labelWidthDots - 16;
       const clampedOffset = Math.max(8, Math.round((labelWidthDots - Math.min(estBcWidth, maxBcSpace)) / 2));
       const bcX = Math.max(2, startX + clampedOffset);
