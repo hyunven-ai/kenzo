@@ -327,8 +327,8 @@ export function buildTsplLabelCommands(
     // Sticker 1 spans dots 32..296 (33mm = 264 dots)
     // Physical gap spans dots 296..312 (2.0mm = 16 dots)
     // Sticker 2 spans dots 312..576 (33mm = 264 dots) -> exactly fills 72mm / 576 dots printhead!
-    const hwBaseLeftDots = isMini ? 38 : 24;
-    const hwBaseColStrideDots = isMini ? 274 : Math.round((widthMm + 2) * 8);
+    const hwBaseLeftDots = isMini ? 40 : 24;
+    const hwBaseColStrideDots = isMini ? 280 : Math.round((widthMm + 2) * 8);
 
     const userSideMarginDots = Math.round((settings.sideMarginMm || 0) * 8);
     // Jika user set gap < 1mm (misal 0.5 atau 0), tetap gunakan baseline standar 2mm agar stiker 2 tidak menabrak stiker 1

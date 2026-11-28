@@ -309,8 +309,8 @@ export function buildHybridTsplLabelCommands(
   if (columns === 2) {
     // Pada Iware RPP02N, REFERENCE 0,0 berada ~2.5mm (20 dot) di kiri tepi stiker 1.
     // Kolom 1 mulai di 28 dot, Kolom 2 mulai di 28 + 276 = 304 dot (berakhir di 568 < 576 printhead).
-    const hwBaseLeftDots = isMini ? 28 : 24;
-    const hwBaseColStrideDots = isMini ? 276 : Math.round((widthMm + 2) * 8);
+    const hwBaseLeftDots = isMini ? 40 : 24;
+    const hwBaseColStrideDots = isMini ? 280 : Math.round((widthMm + 2) * 8);
     const userColGapOffsetDots = (settings.columnGapMm !== undefined && settings.columnGapMm >= 1)
       ? Math.round((settings.columnGapMm - 2) * 8)
       : 0;
