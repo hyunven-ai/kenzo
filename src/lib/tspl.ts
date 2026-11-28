@@ -122,7 +122,7 @@ export function buildTsplLabelCommands(
         const shop = sanitize(settings.shopName);
         const trimmedShop = shop.length > maxTextChars ? shop.slice(0, maxTextChars - 1) + '.' : shop;
         const shopWidth = Math.round(trimmedShop.length * 11.5);
-        const shopX = startX + Math.max(padX, Math.round((labelWidthDots - shopWidth) / 2));
+        const shopX = Math.max(2, startX + Math.max(padX, Math.round((labelWidthDots - shopWidth) / 2)));
         script += `TEXT ${shopX},${curY + 2},"1",0,1,1,"${trimmedShop}"\r\n`;
 
         // 2. Nama Barang & Varian (Y: 24..44) - Centering presisi (11.5 dots/char) agar tidak terlalu ke kanan
@@ -131,7 +131,7 @@ export function buildTsplLabelCommands(
         const fullName = sanitize(rawName);
         const trimmedItem = fullName.length > maxTextChars ? fullName.slice(0, maxTextChars - 2) + '..' : fullName;
         const itemWidth = Math.round(trimmedItem.length * 11.5);
-        const itemX = startX + Math.max(8, Math.round((labelWidthDots - itemWidth) / 2));
+        const itemX = Math.max(2, startX + Math.max(8, Math.round((labelWidthDots - itemWidth) / 2)));
         script += `TEXT ${itemX},${curY + 24},"1",0,1,1,"${trimmedItem}"\r\n`;
 
         // 3. Barcode 1D (Y: 48..86, Height: 38 dots)
@@ -141,11 +141,11 @@ export function buildTsplLabelCommands(
         const narrowBar = 1;
         const wideBar = 2;
         const estBcWidth = (barcodeVal.length + 3) * 11 + 2;
-        const bcX = startX + Math.max(padX, Math.round((labelWidthDots - estBcWidth) / 2));
+        const bcX = Math.max(2, startX + Math.max(padX, Math.round((labelWidthDots - estBcWidth) / 2)));
         script += `BARCODE ${bcX},${curY + 48},"${barcodeType}",${bcHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
 
         // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 92..112)
-        // Gunakan estimasi lebar aktual Font "1" (~12 dots/char) agar harga tidak pernah terpotong di kanan
+        // Gunakan estimasi lebar aktual Font "1" (~12 dots/char) dan cegah koordinat X negatif
         const bottomY = curY + 92;
         const hasPrice = settings.showPrice && item.harga_jual > 0;
         const priceText = hasPrice ? ('Rp' + item.harga_jual.toLocaleString('id-ID')) : '';
@@ -153,8 +153,8 @@ export function buildTsplLabelCommands(
         const estPriceWidthDots = Math.round(priceText.length * 12);
 
         if (settings.showBarcodeText && hasPrice) {
-          const bcTextX = startX + 10;
-          const maxRightEdge = Math.min(startX + labelWidthDots - 14, 570);
+          const bcTextX = Math.max(2, startX + 10);
+          const maxRightEdge = Math.min(startX + labelWidthDots - 22, 558);
           const idealPriceX = maxRightEdge - estPriceWidthDots;
           const priceX = Math.max(bcTextX + estBcWidthDots + 6, idealPriceX);
           script += `TEXT ${bcTextX},${bottomY},"1",0,1,1,"${barcodeVal}"\r\n`;
@@ -303,8 +303,8 @@ export function buildTsplLabelCommands(
     // Sticker 1 spans dots 32..296 (33mm = 264 dots)
     // Physical gap spans dots 296..312 (2.0mm = 16 dots)
     // Sticker 2 spans dots 312..576 (33mm = 264 dots) -> exactly fills 72mm / 576 dots printhead!
-    const hwBaseLeftDots = isMini ? 10 : 16;
-    const hwBaseColStrideDots = isMini ? 274 : Math.round((widthMm + 2) * 8);
+    const hwBaseLeftDots = isMini ? 8 : 16;
+    const hwBaseColStrideDots = isMini ? 270 : Math.round((widthMm + 2) * 8);
 
     const userSideMarginDots = Math.round((settings.sideMarginMm || 0) * 8);
     // Jika user set gap < 1mm (misal 0.5 atau 0), tetap gunakan baseline standar 2mm agar stiker 2 tidak menabrak stiker 1
