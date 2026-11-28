@@ -527,7 +527,11 @@ export default function BarcodePage() {
                 {labelPrinterSettings.protocol.toUpperCase()}
               </span>
               <span className="badge badge-success" style={{ fontSize: 9.5 }}>
-                {(labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? 'Presisi HD (PC)' : 'TSPL Text'}
+                {(labelPrinterSettings.printEngine || 'hybrid_tspl') === 'hybrid_tspl'
+                  ? 'Hybrid HD + CODE128'
+                  : labelPrinterSettings.printEngine === 'graphic_hd'
+                    ? 'Presisi HD (PC)'
+                    : 'TSPL Text'}
               </span>
             </div>
           </div>
@@ -936,7 +940,7 @@ export default function BarcodePage() {
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                 {labelBtPrinter?.connected
-                  ? `Format: ${labelPrinterSettings.protocol.toUpperCase()} • Mode: ${(labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? 'Presisi HD (PC)' : 'TSPL Text'} • Density: ${labelPrinterSettings.density} • Sensor: ${labelPrinterSettings.sensorType.toUpperCase()}`
+                  ? `Format: ${labelPrinterSettings.protocol.toUpperCase()} • Mode: ${(labelPrinterSettings.printEngine || 'hybrid_tspl') === 'hybrid_tspl' ? 'Hybrid HD + CODE128' : labelPrinterSettings.printEngine === 'graphic_hd' ? 'Presisi HD (PC)' : 'TSPL Text'} • Density: ${labelPrinterSettings.density} • Sensor: ${labelPrinterSettings.sensorType.toUpperCase()}`
                   : 'Hubungkan printer Bluetooth (Xprinter, Panda, Niimbot, dll) untuk print barcode instan dari HP/Tablet.'}
               </div>
             </div>
@@ -1816,14 +1820,41 @@ export default function BarcodePage() {
                 padding: '2px 8px',
                 borderRadius: 4
               }}>
-                100% Mirip Cetak PC
+                Arsitektur Final Hybrid
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 10 }}>
               <label style={{
-                border: (labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? '2px solid #10b981' : '1px solid var(--border-light, #3f3f46)',
-                background: (labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd' ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                border: (labelPrinterSettings.printEngine || 'hybrid_tspl') === 'hybrid_tspl' ? '2px solid #10b981' : '1px solid var(--border-light, #3f3f46)',
+                background: (labelPrinterSettings.printEngine || 'hybrid_tspl') === 'hybrid_tspl' ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                borderRadius: 8,
+                padding: 12,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="radio"
+                    name="labelPrintEngine"
+                    value="hybrid_tspl"
+                    checked={(labelPrinterSettings.printEngine || 'hybrid_tspl') === 'hybrid_tspl'}
+                    onChange={() => setLabelPrinterSettings(p => ({ ...p, printEngine: 'hybrid_tspl' }))}
+                  />
+                  <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>
+                    Hybrid Canvas + CODE128 (Rekomendasi)
+                  </strong>
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
+                  Teks Canvas HD (2 strip biner) + Barcode native TSPL CODE128. Teks rapi seperti PC, barcode 100% tajam, dan transfer BLE 2x lebih cepat.
+                </span>
+              </label>
+
+              <label style={{
+                border: labelPrinterSettings.printEngine === 'graphic_hd' ? '2px solid #3b82f6' : '1px solid var(--border-light, #3f3f46)',
+                background: labelPrinterSettings.printEngine === 'graphic_hd' ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
                 borderRadius: 8,
                 padding: 12,
                 cursor: 'pointer',
@@ -1836,15 +1867,15 @@ export default function BarcodePage() {
                     type="radio"
                     name="labelPrintEngine"
                     value="graphic_hd"
-                    checked={(labelPrinterSettings.printEngine || 'graphic_hd') === 'graphic_hd'}
+                    checked={labelPrinterSettings.printEngine === 'graphic_hd'}
                     onChange={() => setLabelPrinterSettings(p => ({ ...p, printEngine: 'graphic_hd' }))}
                   />
                   <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>
-                    Grafik Presisi HD (Sama Seperti PC)
+                    Full Grafik Canvas HD
                   </strong>
                 </div>
                 <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
-                  Menggunakan font TrueType kecil, rapi, dan barcode tinggi presisi yang 100% identik dengan hasil cetak PC/Windows. Mencegah teks membesar atau terpotong.
+                  Seluruh stiker termasuk barcode dirender sebagai gambar bitmap biner 203 DPI.
                 </span>
               </label>
 
@@ -1867,13 +1898,29 @@ export default function BarcodePage() {
                     onChange={() => setLabelPrinterSettings(p => ({ ...p, printEngine: 'tspl_text' }))}
                   />
                   <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>
-                    Teks Mentah TSPL (Font ROM Printer)
+                    Teks Mentah TSPL (ROM)
                   </strong>
                 </div>
                 <span style={{ fontSize: 11, color: 'var(--text-secondary)', paddingLeft: 22 }}>
-                  Menggunakan font bitmap internal printer (ROM Font 1). Karakter lebih besar dan monospaced bawaan firmware printer.
+                  Menggunakan font ROM internal printer. Karakter besar bawaan firmware.
                 </span>
               </label>
+            </div>
+
+            {/* Polaritas Bitmap */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+                Polaritas Bitmap Printer:
+              </label>
+              <select
+                className="form-control"
+                value={labelPrinterSettings.bitmapPolarity || 'inverted_rpp02n'}
+                onChange={e => setLabelPrinterSettings(p => ({ ...p, bitmapPolarity: e.target.value as any }))}
+                style={{ width: 'auto', minWidth: 220, height: 34, fontSize: 12 }}
+              >
+                <option value="inverted_rpp02n">RPP02N / Iware / Rongta (0=Hitam, 1=Putih)</option>
+                <option value="standard_tsc">Standard TSC / Xprinter (1=Hitam, 0=Putih)</option>
+              </select>
             </div>
           </div>
 

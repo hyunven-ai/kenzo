@@ -5,7 +5,8 @@
 
 export type LabelPrinterConnectionType = 'bluetooth_ble' | 'rawbt' | 'browser';
 export type LabelPrinterProtocol = 'tspl' | 'escpos_raster';
-export type LabelPrintEngine = 'graphic_hd' | 'tspl_text';
+export type LabelPrintEngine = 'hybrid_tspl' | 'graphic_hd' | 'tspl_text';
+export type LabelBitmapPolarity = 'inverted_rpp02n' | 'standard_tsc';
 export type LabelSensorType = 'gap' | 'continuous' | 'black_mark';
 
 export interface LabelPrinterSettings {
@@ -13,7 +14,8 @@ export interface LabelPrinterSettings {
   printerId: string;
   connectionType: LabelPrinterConnectionType;
   protocol: LabelPrinterProtocol;
-  printEngine: LabelPrintEngine; // Default: 'graphic_hd' (Rekomendasi - Presisi & Rapi Sama Seperti Cetak PC)
+  printEngine: LabelPrintEngine;      // Default: 'hybrid_tspl' (Canvas Text + Native CODE128)
+  bitmapPolarity: LabelBitmapPolarity; // Default: 'inverted_rpp02n' (0=hitam, 1=putih)
   density: number;        // 1 - 15 (Default: 8)
   speed: number;          // 2 - 4 inch/sec (Default: 3)
   gapMm: number;          // Celah stiker (Default: 2)
@@ -26,7 +28,8 @@ export const DEFAULT_LABEL_PRINTER_SETTINGS: LabelPrinterSettings = {
   printerId: '',
   connectionType: 'bluetooth_ble',
   protocol: 'tspl',
-  printEngine: 'graphic_hd',
+  printEngine: 'hybrid_tspl',
+  bitmapPolarity: 'inverted_rpp02n',
   density: 8,
   speed: 3,
   gapMm: 2,
@@ -45,8 +48,8 @@ export function getLabelPrinterSettings(): LabelPrinterSettings {
     return {
       ...DEFAULT_LABEL_PRINTER_SETTINGS,
       ...parsed,
-      // Ensure printEngine defaults to graphic_hd if missing from old saved state
-      printEngine: parsed.printEngine || 'graphic_hd',
+      printEngine: parsed.printEngine || 'hybrid_tspl',
+      bitmapPolarity: parsed.bitmapPolarity || 'inverted_rpp02n',
     };
   } catch {
     return DEFAULT_LABEL_PRINTER_SETTINGS;
@@ -59,6 +62,7 @@ export function saveLabelPrinterSettings(settings: Partial<LabelPrinterSettings>
   const updated: LabelPrinterSettings = { ...current, ...settings };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event('label-printer-status-changed'));
     window.dispatchEvent(new Event('label-printer-settings-updated'));
   } catch (err) {
     console.error('Failed to save label printer settings:', err);

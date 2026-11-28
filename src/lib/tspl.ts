@@ -8,6 +8,7 @@ import { BarcodeLabelSettings } from './barcodeSettings';
 import { LabelPrintItem } from '@/components/ui/PrintBarcodeLabel';
 import { formatRupiah } from './utils';
 import { buildTsplBitmapLabelCommands, TsplPrintOptions } from './labelBitmap';
+import { buildHybridTsplLabelCommands } from './tsplHybrid';
 
 export type { TsplPrintOptions };
 
@@ -19,14 +20,29 @@ export function buildTsplLabelCommands(
   settings: BarcodeLabelSettings,
   options: TsplPrintOptions = {}
 ): Uint8Array {
-  // Check if we should use High-Definition Canvas Bitmap (Identical to PC Print)
-  // Enabled by default unless explicitly set to 'tspl_text'
-  const engine = options.printEngine || 'graphic_hd';
-  if (typeof document !== 'undefined' && engine === 'graphic_hd') {
-    try {
-      return buildTsplBitmapLabelCommands(items, settings, options);
-    } catch (err) {
-      console.warn('Canvas TSPL Bitmap generation error, falling back to TSPL text commands:', err);
+  const engine = options.printEngine || 'hybrid_tspl';
+
+  if (typeof document !== 'undefined') {
+    if (engine === 'hybrid_tspl') {
+      try {
+        return buildHybridTsplLabelCommands(items, settings, {
+          density: options.density,
+          speed: options.speed,
+          gapMm: options.gapMm,
+          sensorType: options.sensorType,
+          bitmapPolarity: options.bitmapPolarity,
+        });
+      } catch (err) {
+        console.warn('Hybrid TSPL generation error, falling back to full graphic:', err);
+      }
+    }
+
+    if (engine === 'graphic_hd' || engine === 'hybrid_tspl') {
+      try {
+        return buildTsplBitmapLabelCommands(items, settings, options);
+      } catch (err) {
+        console.warn('Canvas TSPL Bitmap generation error, falling back to TSPL text commands:', err);
+      }
     }
   }
 

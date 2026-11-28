@@ -16,7 +16,8 @@ export interface TsplPrintOptions {
   speed?: number;   // 2 - 4 inch/sec (Default: 3)
   gapMm?: number;   // Celah antar stiker (Default: 2mm)
   sensorType?: 'gap' | 'continuous' | 'black_mark';
-  printEngine?: 'graphic_hd' | 'tspl_text';
+  printEngine?: 'hybrid_tspl' | 'graphic_hd' | 'tspl_text';
+  bitmapPolarity?: 'inverted_rpp02n' | 'standard_tsc';
 }
 
 export interface BitmapPrintOptions {
@@ -364,7 +365,10 @@ export function renderLabelRowCanvas(
  * 0 = Black dot (heated thermal element)
  * MSB (Bit 7) is leftmost pixel
  */
-export function canvasToTsplBitmapBytes(canvas: HTMLCanvasElement): {
+export function canvasToTsplBitmapBytes(
+  canvas: HTMLCanvasElement,
+  polarity: 'inverted_rpp02n' | 'standard_tsc' = 'inverted_rpp02n'
+): {
   widthBytes: number;
   heightDots: number;
   data: Uint8Array;
@@ -377,8 +381,8 @@ export function canvasToTsplBitmapBytes(canvas: HTMLCanvasElement): {
 
   const widthBytes = Math.ceil(width / 8);
   const data = new Uint8Array(widthBytes * height);
-  // Fill all bits with 1 (White background)
-  data.fill(0xff);
+  const isInverted = polarity === 'inverted_rpp02n';
+  data.fill(isInverted ? 0xff : 0x00);
 
   const threshold = 185;
 
@@ -394,10 +398,13 @@ export function canvasToTsplBitmapBytes(canvas: HTMLCanvasElement): {
       // Luminance formula
       const gray = a < 128 ? 255 : Math.round(0.299 * r + 0.587 * g + 0.114 * b);
       if (gray < threshold) {
-        // Dark pixel -> clear bit to 0 (Black dot)
         const byteIndex = rowOffset + Math.floor(x / 8);
         const bitOffset = 7 - (x % 8);
-        data[byteIndex] &= ~(1 << bitOffset);
+        if (isInverted) {
+          data[byteIndex] &= ~(1 << bitOffset);
+        } else {
+          data[byteIndex] |= (1 << bitOffset);
+        }
       }
     }
   }
@@ -412,9 +419,10 @@ export function canvasToTsplBitmapBytes(canvas: HTMLCanvasElement): {
 export function createTsplBitmapCommand(
   canvas: HTMLCanvasElement,
   xDots = 0,
-  yDots = 0
+  yDots = 0,
+  polarity: 'inverted_rpp02n' | 'standard_tsc' = 'inverted_rpp02n'
 ): Uint8Array {
-  const { widthBytes, heightDots, data } = canvasToTsplBitmapBytes(canvas);
+  const { widthBytes, heightDots, data } = canvasToTsplBitmapBytes(canvas, polarity);
   const headerStr = `BITMAP ${xDots},${yDots},${widthBytes},${heightDots},0,`;
   const headerBytes = new TextEncoder().encode(headerStr);
   const trailerBytes = new TextEncoder().encode('\r\n');
@@ -510,7 +518,7 @@ export function buildTsplBitmapLabelCommands(
   for (const row of rows) {
     chunks.push(clsBytes);
     const rowCanvas = renderLabelRowCanvas(row, settings);
-    const bitmapCommand = createTsplBitmapCommand(rowCanvas, 0, 0);
+    const bitmapCommand = createTsplBitmapCommand(rowCanvas, 0, 0, options.bitmapPolarity || 'inverted_rpp02n');
     chunks.push(bitmapCommand);
     chunks.push(printBytes);
   }
