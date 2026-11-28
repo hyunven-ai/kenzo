@@ -83,29 +83,29 @@ export function renderSingleLabelCanvas(
     // Teks ringkas & kecil, barcode diperbesar (56 dots ~7mm) agar mudah di-scan
     // =========================================================================
 
-    // 1. Nama Toko (Y: 3..15) - Font +1px (12px) kapital bold rapi di tengah
+    // 1. Nama Toko (Y: 8..20) - Ditambah margin atas agar tidak terpotong tepi atas stiker
     if (hasShop) {
       const rawShop = settings.shopName.toUpperCase();
       ctx.font = 'bold 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
       ctx.textAlign = 'center';
       const shopText = fitText(ctx, rawShop, usableWidth);
-      ctx.fillText(shopText, widthDots / 2, 3);
+      ctx.fillText(shopText, widthDots / 2, 8);
     }
 
-    // 2. Nama Barang & Varian (Y: 16..28) - Font +1px (11.5px) rapi di tengah
+    // 2. Nama Barang & Varian (Y: 21..33) - Font 11.5px rapi di tengah
     if (hasItem) {
       const variant = [item.ukuran, item.warna].filter(Boolean).join('/');
       const rawName = `${item.nama}${variant ? ' (' + variant + ')' : ''}`;
       ctx.font = '600 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
       ctx.textAlign = 'center';
       const itemText = fitText(ctx, rawName, usableWidth);
-      const itemY = hasShop ? 16 : 5;
+      const itemY = hasShop ? 21 : 9;
       ctx.fillText(itemText, widthDots / 2, itemY);
     }
 
-    // 3. Barcode 1D (Y: 30..84) - Tinggi 54 dots (~6.75mm), tetap besar & mudah di-scan
-    const bcHeight = (hasShop && hasItem) ? 54 : 66;
-    const bcY = (hasShop && hasItem) ? 30 : (hasShop || hasItem) ? 20 : 10;
+    // 3. Barcode 1D (Y: 35..87) - Tinggi 52 dots (~6.5mm), tajam & mudah di-scan
+    const bcHeight = (hasShop && hasItem) ? 52 : 64;
+    const bcY = (hasShop && hasItem) ? 35 : (hasShop || hasItem) ? 24 : 12;
 
     if (item.barcode) {
       const bcCanvas = document.createElement('canvas');
@@ -149,8 +149,8 @@ export function renderSingleLabelCanvas(
       }
     }
 
-    // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 89..104) - Font +1px (12.5px & 13px)
-    const bottomY = 89;
+    // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 97..111) - Margin bawah dirapatkan (~1mm dari tepi bawah)
+    const bottomY = 97;
     const priceText = hasPrice ? ('Rp ' + item.harga_jual.toLocaleString('id-ID')) : '';
 
     if (hasBarcodeText && hasPrice) {
