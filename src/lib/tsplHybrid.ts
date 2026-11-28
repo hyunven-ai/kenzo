@@ -348,10 +348,10 @@ export function buildHybridTsplLabelCommands(
   const clsBytes = encoder.encode('CLS\r\n');
   const printBytes = encoder.encode('PRINT 1,1\r\n');
 
-  const topStripY = Math.max(0, (isMini ? 6 : 8) + refY);
-  const barcodeY = Math.max(0, (isMini ? 38 : 68) + refY);
+  const topStripY = Math.max(0, (isMini ? 9 : 10) + refY);
+  const barcodeY = Math.max(0, (isMini ? 40 : 70) + refY);
   const barcodeHeight = isMini ? 48 : (labelHeightDots <= 200 ? 58 : 86);
-  const bottomStripY = Math.max(0, (isMini ? 92 : (68 + barcodeHeight + 8)) + refY);
+  const bottomStripY = Math.max(0, (isMini ? 93 : (70 + barcodeHeight + 8)) + refY);
 
   const chunks: Uint8Array[] = [headerBytes];
 
@@ -375,7 +375,8 @@ export function buildHybridTsplLabelCommands(
         : settings.barcodeFormat === 'CODE39'
           ? '39'
           : '128';
-      const narrowBar = isMini ? 1 : (widthMm >= 50 ? 2 : 1);
+      const canUseNarrow2 = (barcodeVal.length + 3) * 22 <= labelWidthDots - 20;
+      const narrowBar = isMini ? (canUseNarrow2 ? 2 : 1) : (widthMm >= 50 ? 2 : 1);
       const wideBar = narrowBar * 2;
 
       // Guard lebar CODE128 agar tidak meluber ke kolom berikutnya
