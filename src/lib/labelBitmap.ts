@@ -291,13 +291,12 @@ export function renderLabelRowCanvas(
   const userSideMarginDots = Math.round((settings.sideMarginMm || 0) * 8);
 
   if (columns === 2) {
-    // 2-Line / 2-Kolom Stiker Berdampingan
-    // Standard 80mm thermal printhead has 576 dots printable width (72mm)
-    // Left sticker spans dots 16..280 (33mm = 264 dots)
-    // Gap spans dots 280..292 (1.5mm = 12 dots)
-    // Right sticker spans dots 292..556 (33mm = 264 dots) -> safely 20 dots inside 576-dot printhead
-    const hwBaseLeftDots = isMini ? 16 : 16;
-    const hwBaseColStrideDots = isMini ? 276 : Math.round((widthMm + 2) * 8);
+    // 2-Line / 2-Kolom Stiker Berdampingan (SIZE 68 mm = 544 dots)
+    // Left sticker spans dots 8..272 (33mm = 264 dots)
+    // Gap spans dots 272..278
+    // Right sticker spans dots 278..542 (33mm = 264 dots) -> fits cleanly inside 68mm (544 dots)
+    const hwBaseLeftDots = isMini ? 8 : 16;
+    const hwBaseColStrideDots = isMini ? 270 : Math.round((widthMm + 2) * 8);
     const userColGapOffsetDots = (settings.columnGapMm !== undefined && settings.columnGapMm >= 1)
       ? Math.round((settings.columnGapMm - 2) * 8)
       : 0;
@@ -305,8 +304,13 @@ export function renderLabelRowCanvas(
     const leftStartX = hwBaseLeftDots + userSideMarginDots + refX;
     const rightStartX = leftStartX + hwBaseColStrideDots + userColGapOffsetDots;
 
-    // Canvas width must be padded to a multiple of 8 bits (576 dots = 72 bytes)
-    const totalRowWidthDots = Math.max(576, rightStartX + labelWidthDots + 8);
+    // Match physical SIZE width in dots (e.g. 68mm = 544 dots = 68 bytes)
+    const sideMarginMm = settings.sideMarginMm !== undefined && settings.sideMarginMm >= 0
+      ? settings.sideMarginMm
+      : 0;
+    const columnGapMm = settings.columnGapMm ?? 2;
+    const totalWidthMm = Math.round(sideMarginMm * 2 + widthMm * 2 + columnGapMm);
+    const totalRowWidthDots = Math.max(totalWidthMm * 8, rightStartX + labelWidthDots);
     const paddedRowWidth = Math.ceil(totalRowWidthDots / 8) * 8;
 
     canvas.width = paddedRowWidth;
