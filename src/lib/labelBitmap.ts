@@ -83,28 +83,28 @@ export function renderSingleLabelCanvas(
     // Teks ringkas & kecil, barcode diperbesar (56 dots ~7mm) agar mudah di-scan
     // =========================================================================
 
-    // 1. Nama Toko (Y: 4..15) - Font kecil kapital bold rapi di tengah
+    // 1. Nama Toko (Y: 3..15) - Font +1px (12px) kapital bold rapi di tengah
     if (hasShop) {
       const rawShop = settings.shopName.toUpperCase();
-      ctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.font = 'bold 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
       ctx.textAlign = 'center';
       const shopText = fitText(ctx, rawShop, usableWidth);
-      ctx.fillText(shopText, widthDots / 2, 4);
+      ctx.fillText(shopText, widthDots / 2, 3);
     }
 
-    // 2. Nama Barang & Varian (Y: 16..27) - Font kecil rapi di tengah
+    // 2. Nama Barang & Varian (Y: 16..28) - Font +1px (11.5px) rapi di tengah
     if (hasItem) {
       const variant = [item.ukuran, item.warna].filter(Boolean).join('/');
       const rawName = `${item.nama}${variant ? ' (' + variant + ')' : ''}`;
-      ctx.font = '600 10.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.font = '600 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
       ctx.textAlign = 'center';
       const itemText = fitText(ctx, rawName, usableWidth);
       const itemY = hasShop ? 16 : 5;
       ctx.fillText(itemText, widthDots / 2, itemY);
     }
 
-    // 3. Barcode 1D (Y: 30..86) - Diperbesar: Tinggi 56 dots (~7mm), mudah di-scan
-    const bcHeight = (hasShop && hasItem) ? 56 : 68;
+    // 3. Barcode 1D (Y: 30..84) - Tinggi 54 dots (~6.75mm), tetap besar & mudah di-scan
+    const bcHeight = (hasShop && hasItem) ? 54 : 66;
     const bcY = (hasShop && hasItem) ? 30 : (hasShop || hasItem) ? 20 : 10;
 
     if (item.barcode) {
@@ -149,27 +149,26 @@ export function renderSingleLabelCanvas(
       }
     }
 
-    // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 91..106)
-    // Font diperkecil agar lega dan tidak pernah terpotong di kiri maupun kanan
-    const bottomY = 91;
+    // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 89..104) - Font +1px (12.5px & 13px)
+    const bottomY = 89;
     const priceText = hasPrice ? ('Rp ' + item.harga_jual.toLocaleString('id-ID')) : '';
 
     if (hasBarcodeText && hasPrice) {
       // Kode Barcode di kiri
-      ctx.font = 'bold 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.font = 'bold 12.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.fillText(item.barcode, padX, bottomY);
 
       // Harga Jual di kanan
-      ctx.font = 'bold 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.font = 'bold 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(priceText, widthDots - padX, bottomY);
     } else if (hasBarcodeText) {
-      ctx.font = 'bold 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.font = 'bold 12.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(item.barcode, widthDots / 2, bottomY);
     } else if (hasPrice) {
-      ctx.font = 'bold 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+      ctx.font = 'bold 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(priceText, widthDots / 2, bottomY);
     }
