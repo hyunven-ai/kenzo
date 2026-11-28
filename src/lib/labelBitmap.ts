@@ -462,10 +462,16 @@ export function buildTsplBitmapLabelCommands(
   } else {
     scriptHeader += `GAP ${gapMm} mm, 0 mm\r\n`;
   }
+  const isMini = heightMm <= 20 || widthMm <= 35;
   scriptHeader += `SPEED ${speed}\r\n`;
   scriptHeader += `DENSITY ${density}\r\n`;
   scriptHeader += `DIRECTION ${settings.orientation === 'landscape' ? 0 : 1}\r\n`;
-  scriptHeader += `REFERENCE 0,0\r\n`;
+  if (columns === 1 && isMini) {
+    scriptHeader += `REFERENCE 20,0\r\n`;
+    scriptHeader += `SHIFT 20\r\n`;
+  } else {
+    scriptHeader += `REFERENCE 0,0\r\n`;
+  }
 
   const headerBytes = encoder.encode(scriptHeader);
 

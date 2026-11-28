@@ -61,10 +61,17 @@ export function buildTsplLabelCommands(
     script += `GAP ${gapMm} mm, 0 mm\r\n`;
   }
 
+  const isMini = heightMm <= 20 || widthMm <= 35;
+
   script += `SPEED ${speed}\r\n`;
   script += `DENSITY ${density}\r\n`;
   script += `DIRECTION ${settings.orientation === 'landscape' ? 0 : 1}\r\n`;
-  script += `REFERENCE 0,0\r\n`;
+  if (columns === 1 && isMini) {
+    script += `REFERENCE 20,0\r\n`;
+    script += `SHIFT 20\r\n`;
+  } else {
+    script += `REFERENCE 0,0\r\n`;
+  }
   script += `CLS\r\n`;
 
   // Flatten items according to qtyPrint
@@ -89,7 +96,6 @@ export function buildTsplLabelCommands(
   const leftMarginDots = Math.round(sideMarginMm * 8);
 
   const labelWidthDots = widthMm * 8;
-  const isMini = heightMm <= 20 || widthMm <= 35;
 
   // Helper to render one label onto TSPL buffer at given startX dots
   const appendLabelToScript = (item: LabelPrintItem, startX: number) => {
