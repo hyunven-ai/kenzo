@@ -1553,6 +1553,82 @@ export default function BarcodePage() {
               </div>
             </div>
 
+            {/* Pengaturan Ukuran Elemen Label (Khusus Mode Hybrid) */}
+            <div style={{
+              background: 'rgba(16, 185, 129, 0.06)',
+              border: '1px solid rgba(16, 185, 129, 0.25)',
+              borderRadius: 10,
+              padding: 12,
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                <label className="form-label" style={{ fontWeight: 700, fontSize: 12.5, margin: 0, color: '#34d399' }}>
+                  📐 Ukuran Teks &amp; Barcode (Mode Hybrid)
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ fontSize: 10.5, padding: '2px 8px' }}
+                  onClick={() => {
+                    updateSettings({
+                      hybridShopFontPx: 12,
+                      hybridItemFontPx: 11.5,
+                      hybridBarcodeHeightDots: 48,
+                      hybridCodeFontPx: 12,
+                      hybridPriceFontPx: 12.5,
+                    });
+                  }}
+                >
+                  ↺ Reset Ukuran Default
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 185px), 1fr))', gap: 10 }}>
+                {[
+                  { key: 'hybridShopFontPx' as const, label: 'Nama Toko', def: 12, min: 8, max: 18, step: 0.5, unit: 'px' },
+                  { key: 'hybridItemFontPx' as const, label: 'Nama Barang', def: 11.5, min: 8, max: 18, step: 0.5, unit: 'px' },
+                  { key: 'hybridBarcodeHeightDots' as const, label: 'Tinggi Barcode', def: 48, min: 28, max: 68, step: 2, unit: 'dot' },
+                  { key: 'hybridCodeFontPx' as const, label: 'Kode Barang', def: 12, min: 8, max: 18, step: 0.5, unit: 'px' },
+                  { key: 'hybridPriceFontPx' as const, label: 'Harga Jual', def: 12.5, min: 8, max: 18, step: 0.5, unit: 'px' },
+                ].map(item => {
+                  const val = (settings[item.key] as number | undefined) ?? item.def;
+                  return (
+                    <div key={item.key}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                        <span>{item.label}:</span>
+                        <strong style={{ color: '#34d399' }}>{val} {item.unit}</strong>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
+                          onClick={() => handleUpdateSetting(item.key, Math.max(item.min, Number((val - item.step).toFixed(1))))}
+                        >
+                          -
+                        </button>
+                        <input
+                          type="range"
+                          min={item.min}
+                          max={item.max}
+                          step={item.step}
+                          value={val}
+                          onChange={e => handleUpdateSetting(item.key, parseFloat(e.target.value) || item.def)}
+                          style={{ flex: 1, minWidth: 0 }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '2px 8px', fontSize: 12, height: 28, flexShrink: 0 }}
+                          onClick={() => handleUpdateSetting(item.key, Math.min(item.max, Number((val + item.step).toFixed(1))))}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Opsi Tampilan Elemen */}
             <div>
               <label className="form-label" style={{ fontWeight: 700, marginBottom: 8, display: 'block', fontSize: 13 }}>

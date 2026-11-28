@@ -106,7 +106,15 @@ function renderTopTextStrip(
   labelWidthDots: number,
   isMini: boolean
 ): HTMLCanvasElement {
-  const stripHeight = isMini ? 30 : 56;
+  const shopPx = isMini ? (settings.hybridShopFontPx || 12) : Math.round((settings.hybridShopFontPx || 12) * 1.5);
+  const itemPx = isMini ? (settings.hybridItemFontPx || 11.5) : Math.round((settings.hybridItemFontPx || 11.5) * 1.4);
+  const hasShop = Boolean(settings.showShopName && settings.shopName);
+  const hasItem = Boolean(settings.showItemName);
+
+  const stripHeight = isMini
+    ? Math.max(18, (hasShop ? Math.ceil(shopPx + 2) : 0) + (hasItem ? Math.ceil(itemPx + 2) : 0) + 4)
+    : Math.max(26, (hasShop ? Math.ceil(shopPx + 6) : 0) + (hasItem ? Math.ceil(itemPx + 6) : 0) + 6);
+
   const canvas = document.createElement('canvas');
   canvas.width = rowWidthDots;
   canvas.height = stripHeight;
@@ -122,8 +130,6 @@ function renderTopTextStrip(
 
   const padX = isMini ? 14 : 16;
   const usableWidth = labelWidthDots - padX * 2;
-  const hasShop = Boolean(settings.showShopName && settings.shopName);
-  const hasItem = Boolean(settings.showItemName);
 
   rowItems.forEach((item, idx) => {
     if (!item) return;
@@ -131,30 +137,32 @@ function renderTopTextStrip(
     const centerX = startX + labelWidthDots / 2;
 
     if (isMini) {
+      let curY = 2;
       if (hasShop) {
-        ctx.font = 'bold 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.font = `bold ${shopPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
         const shopText = fitText(ctx, settings.shopName.toUpperCase(), usableWidth);
-        ctx.fillText(shopText, centerX, 2);
+        ctx.fillText(shopText, centerX, curY);
+        curY += Math.ceil(shopPx + 2);
       }
 
       if (hasItem && item.nama) {
         const variant = [item.ukuran, item.warna].filter(Boolean).join('/');
         const rawName = `${item.nama}${variant ? ' (' + variant + ')' : ''}`;
-        ctx.font = '600 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.font = `600 ${itemPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
         const itemText = fitText(ctx, rawName, usableWidth);
-        ctx.fillText(itemText, centerX, hasShop ? 15 : 4);
+        ctx.fillText(itemText, centerX, curY);
       }
     } else {
       let curY = 4;
       if (hasShop) {
-        ctx.font = 'bold 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.font = `bold ${shopPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
         ctx.fillText(fitText(ctx, settings.shopName.toUpperCase(), usableWidth), centerX, curY);
-        curY += 24;
+        curY += Math.ceil(shopPx + 6);
       }
       if (hasItem && item.nama) {
         const variant = [item.ukuran, item.warna].filter(Boolean).join('/');
         const rawName = `${item.nama}${variant ? ' (' + variant + ')' : ''}`;
-        ctx.font = '600 16px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.font = `600 ${itemPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
         ctx.fillText(fitText(ctx, rawName, usableWidth), centerX, curY);
       }
     }
@@ -174,7 +182,10 @@ function renderBottomTextStrip(
   labelWidthDots: number,
   isMini: boolean
 ): HTMLCanvasElement {
-  const stripHeight = isMini ? 22 : 34;
+  const codePx = isMini ? (settings.hybridCodeFontPx || 12) : Math.round((settings.hybridCodeFontPx || 12) * 1.45);
+  const pricePx = isMini ? (settings.hybridPriceFontPx || 12.5) : Math.round((settings.hybridPriceFontPx || 12.5) * 1.5);
+  const stripHeight = Math.max(isMini ? 20 : 30, Math.ceil(Math.max(codePx, pricePx) + 8));
+
   const canvas = document.createElement('canvas');
   canvas.width = rowWidthDots;
   canvas.height = stripHeight;
@@ -198,42 +209,23 @@ function renderBottomTextStrip(
       ? (isMini ? ('Rp ' + item.harga_jual.toLocaleString('id-ID')) : formatRupiah(item.harga_jual))
       : '';
 
-    if (isMini) {
-      if (hasCode && hasPrice) {
-        ctx.font = 'bold 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(item.barcode, startX + padX, 2);
+    const yPad = isMini ? 2 : 4;
+    if (hasCode && hasPrice) {
+      ctx.font = `bold ${codePx}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      ctx.textAlign = 'left';
+      ctx.fillText(item.barcode, startX + padX, yPad);
 
-        ctx.font = 'bold 12.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(priceText, startX + labelWidthDots - padX, 2);
-      } else if (hasCode) {
-        ctx.font = 'bold 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(item.barcode, startX + labelWidthDots / 2, 2);
-      } else if (hasPrice) {
-        ctx.font = 'bold 12.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(priceText, startX + labelWidthDots / 2, 2);
-      }
-    } else {
-      if (hasCode && hasPrice) {
-        ctx.font = 'bold 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(item.barcode, startX + padX, 4);
-
-        ctx.font = 'bold 19px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(priceText, startX + labelWidthDots - padX, 4);
-      } else if (hasCode) {
-        ctx.font = 'bold 18px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(item.barcode, startX + labelWidthDots / 2, 4);
-      } else if (hasPrice) {
-        ctx.font = 'bold 20px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(priceText, startX + labelWidthDots / 2, 4);
-      }
+      ctx.font = `bold ${pricePx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(priceText, startX + labelWidthDots - padX, yPad);
+    } else if (hasCode) {
+      ctx.font = `bold ${codePx}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(item.barcode, startX + labelWidthDots / 2, yPad);
+    } else if (hasPrice) {
+      ctx.font = `bold ${pricePx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(priceText, startX + labelWidthDots / 2, yPad);
     }
   });
 
@@ -348,10 +340,18 @@ export function buildHybridTsplLabelCommands(
   const clsBytes = encoder.encode('CLS\r\n');
   const printBytes = encoder.encode('PRINT 1,1\r\n');
 
-  const topStripY = Math.max(0, (isMini ? 9 : 10) + refY);
-  const barcodeY = Math.max(0, (isMini ? 40 : 70) + refY);
-  const barcodeHeight = isMini ? 48 : (labelHeightDots <= 200 ? 58 : 86);
-  const bottomStripY = Math.max(0, (isMini ? 93 : (70 + barcodeHeight + 8)) + refY);
+  const topStripY = Math.max(0, (isMini ? 8 : 10) + refY);
+  const sampleTopCanvas = renderTopTextStrip(rows[0] || [], settings, rowWidthDots, colPositionsX, labelWidthDots, isMini);
+  const sampleBottomCanvas = renderBottomTextStrip(rows[0] || [], settings, rowWidthDots, colPositionsX, labelWidthDots, isMini);
+
+  const requestedBcHeight = isMini
+    ? (settings.hybridBarcodeHeightDots || 48)
+    : (labelHeightDots <= 200 ? 58 : Math.round((settings.hybridBarcodeHeightDots || 48) * 1.6));
+
+  const barcodeY = Math.max(0, topStripY + sampleTopCanvas.height + 2);
+  const maxSafeBcHeight = Math.max(24, labelHeightDots - barcodeY - sampleBottomCanvas.height - 6);
+  const barcodeHeight = Math.min(requestedBcHeight, maxSafeBcHeight);
+  const bottomStripY = Math.max(0, barcodeY + barcodeHeight + 3);
 
   const chunks: Uint8Array[] = [headerBytes];
 

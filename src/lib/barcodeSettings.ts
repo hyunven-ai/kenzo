@@ -44,6 +44,12 @@ export interface BarcodeLabelSettings {
   sideMarginMm: number; // Margin tepi kiri kertas stiker roll ke stiker pertama (default: 2mm untuk 2 line, 0mm untuk 1 line)
   offsetYMm: number; // Kalibrasi geser vertikal atas/bawah (mm, misal +1mm atau -1mm)
   offsetXMm: number; // Kalibrasi geser horizontal kiri/kanan (mm)
+  // Pengaturan Ukuran Elemen untuk Mode Hybrid (Canvas + Native Barcode)
+  hybridShopFontPx?: number;
+  hybridItemFontPx?: number;
+  hybridBarcodeHeightDots?: number;
+  hybridCodeFontPx?: number;
+  hybridPriceFontPx?: number;
 }
 
 export const DEFAULT_BARCODE_LABEL_SETTINGS: BarcodeLabelSettings = {
@@ -64,6 +70,11 @@ export const DEFAULT_BARCODE_LABEL_SETTINGS: BarcodeLabelSettings = {
   sideMarginMm: 0,
   offsetYMm: 0,
   offsetXMm: 0,
+  hybridShopFontPx: 12,
+  hybridItemFontPx: 11.5,
+  hybridBarcodeHeightDots: 48,
+  hybridCodeFontPx: 12,
+  hybridPriceFontPx: 12.5,
 };
 
 const STORAGE_KEY = 'series_barcode_label_settings';
