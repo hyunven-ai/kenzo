@@ -377,16 +377,16 @@ export function buildHybridTsplLabelCommands(
         : settings.barcodeFormat === 'CODE39'
           ? '39'
           : '128';
-      const canUseNarrow2 = (barcodeVal.length + 3) * 22 <= labelWidthDots - 20;
+      // Estimasi akurat lebar CODE128 (memperhitungkan kompresi Subset C untuk pasangan digit angka)
+      const digitPairs = (barcodeVal.match(/\d{2}/g) || []).length;
+      const effectiveSymbols = barcodeVal.length - digitPairs + 4;
+      const canUseNarrow2 = effectiveSymbols * 22 <= labelWidthDots - 12;
       const narrowBar = isMini ? (canUseNarrow2 ? 2 : 1) : (widthMm >= 50 ? 2 : 1);
       const wideBar = narrowBar * 2;
 
-      // Estimasi akurat lebar CODE128 (memperhitungkan kompresi Subset C untuk pasangan digit angka)
-      const digitPairs = (barcodeVal.match(/\d{2}/g) || []).length;
-      const effectiveSymbols = barcodeVal.length - digitPairs + 3;
       const estBcWidth = effectiveSymbols * (narrowBar * 11) + 4;
-      const maxBcSpace = labelWidthDots - 16;
-      const clampedOffset = Math.max(8, Math.round((labelWidthDots - Math.min(estBcWidth, maxBcSpace)) / 2));
+      const maxBcSpace = labelWidthDots - 8;
+      const clampedOffset = Math.max(4, Math.round((labelWidthDots - Math.min(estBcWidth, maxBcSpace)) / 2));
       const bcX = Math.max(2, startX + clampedOffset);
 
       barcodeCmds += `BARCODE ${bcX},${barcodeY},"${barcodeType}",${barcodeHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;

@@ -150,15 +150,17 @@ export function buildTsplLabelCommands(
         const itemX = Math.max(2, startX + Math.max(8, Math.round((labelWidthDots - itemWidth) / 2)));
         script += `TEXT ${itemX},${curY + 26},"1",0,1,1,"${trimmedItem}"\r\n`;
 
-        // 3. Barcode 1D (Y: 49..87, Height: 38 dots)
+        // 3. Barcode 1D (Y: 49..87, Height: 38 dots - Auto narrow=2 jika muat di 33mm)
         const barcodeVal = sanitize(item.barcode);
         const barcodeType = settings.barcodeFormat === 'EAN13' ? 'EAN13' : settings.barcodeFormat === 'CODE39' ? '39' : '128';
         const bcHeight = 38;
-        const canUseNarrow2 = (barcodeVal.length + 3) * 22 <= labelWidthDots - 20;
+        const digitPairs = (barcodeVal.match(/\d{2}/g) || []).length;
+        const effectiveSymbols = barcodeVal.length - digitPairs + 4;
+        const canUseNarrow2 = effectiveSymbols * 22 <= labelWidthDots - 12;
         const narrowBar = canUseNarrow2 ? 2 : 1;
         const wideBar = narrowBar * 2;
-        const estBcWidth = (barcodeVal.length + 3) * (narrowBar * 11) + 2;
-        const bcX = Math.max(2, startX + Math.max(8, Math.round((labelWidthDots - estBcWidth) / 2)));
+        const estBcWidth = effectiveSymbols * (narrowBar * 11) + 4;
+        const bcX = Math.max(2, startX + Math.max(4, Math.round((labelWidthDots - estBcWidth) / 2)));
         script += `BARCODE ${bcX},${curY + 49},"${barcodeType}",${bcHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
 
         // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 93..113)
@@ -196,15 +198,17 @@ export function buildTsplLabelCommands(
         const textX = Math.max(2, startX + Math.max(8, Math.round((labelWidthDots - textWidth) / 2)));
         script += `TEXT ${textX},${curY + 8},"1",0,1,1,"${trimmed}"\r\n`;
 
-        // Barcode (Y: 34..86, Height: 52 dots ~6.5mm - Auto narrow=2 jika kode pendek)
+        // Barcode (Y: 34..86, Height: 52 dots ~6.5mm - Auto narrow=2 jika muat di 33mm)
         const barcodeVal = sanitize(item.barcode);
         const barcodeType = settings.barcodeFormat === 'EAN13' ? 'EAN13' : settings.barcodeFormat === 'CODE39' ? '39' : '128';
         const bcHeight = 52;
-        const canUseNarrow2 = (barcodeVal.length + 3) * 22 <= labelWidthDots - 20;
+        const digitPairs = (barcodeVal.match(/\d{2}/g) || []).length;
+        const effectiveSymbols = barcodeVal.length - digitPairs + 4;
+        const canUseNarrow2 = effectiveSymbols * 22 <= labelWidthDots - 12;
         const narrowBar = canUseNarrow2 ? 2 : 1;
         const wideBar = narrowBar * 2;
-        const estBcWidth = (barcodeVal.length + 3) * (narrowBar * 11) + 2;
-        const bcX = Math.max(2, startX + Math.max(8, Math.round((labelWidthDots - estBcWidth) / 2)));
+        const estBcWidth = effectiveSymbols * (narrowBar * 11) + 4;
+        const bcX = Math.max(2, startX + Math.max(4, Math.round((labelWidthDots - estBcWidth) / 2)));
         script += `BARCODE ${bcX},${curY + 34},"${barcodeType}",${bcHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
 
         // Baris Bawah (Y: 92..110)
@@ -323,8 +327,8 @@ export function buildTsplLabelCommands(
     // Sticker 1 spans dots 32..296 (33mm = 264 dots)
     // Physical gap spans dots 296..312 (2.0mm = 16 dots)
     // Sticker 2 spans dots 312..576 (33mm = 264 dots) -> exactly fills 72mm / 576 dots printhead!
-    const hwBaseLeftDots = isMini ? 28 : 24;
-    const hwBaseColStrideDots = isMini ? 276 : Math.round((widthMm + 2) * 8);
+    const hwBaseLeftDots = isMini ? 38 : 24;
+    const hwBaseColStrideDots = isMini ? 274 : Math.round((widthMm + 2) * 8);
 
     const userSideMarginDots = Math.round((settings.sideMarginMm || 0) * 8);
     // Jika user set gap < 1mm (misal 0.5 atau 0), tetap gunakan baseline standar 2mm agar stiker 2 tidak menabrak stiker 1
