@@ -473,7 +473,9 @@ body {
 .header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .header-toggle {
@@ -499,12 +501,16 @@ body {
   font-weight: 700;
   font-size: 17px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .header-user-btn {
@@ -2091,7 +2097,43 @@ html.dark .sidebar-nav::-webkit-scrollbar-thumb { background: #3f3f46; }
   }
 
   .app-header {
-    padding: 0 12px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .header-left {
+    gap: 6px;
+  }
+
+  .header-title {
+    font-size: 14.5px;
+    letter-spacing: 0;
+  }
+
+  .header-right {
+    gap: 5px;
+  }
+
+  .header-mobile-hide {
+    display: none;
+  }
+
+  .header-install-btn,
+  .header-status-badge {
+    padding: 3px 7px !important;
+    font-size: 11px !important;
+  }
+
+  .header-toggle,
+  .header-theme-btn,
+  .header-logout-btn {
+    padding: 4px;
+  }
+
+  .header-avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
   }
 
   .header-toggle {

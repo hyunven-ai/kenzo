@@ -81,13 +81,13 @@ export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSid
         {/* PWA Install Button */}
         {canInstallPwa && (
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm header-install-btn"
             onClick={promptPwaInstall}
             title="Install Kenzo POS ke Komputer / HP (Bisa buka tanpa internet)"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 5,
+              gap: 4,
               padding: '4px 10px',
               fontSize: 12,
               fontWeight: 600,
@@ -95,31 +95,32 @@ export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSid
               borderColor: '#3b82f6',
               color: '#3b82f6',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
             }}
           >
             <span>📲</span>
-            <span>Install App</span>
+            <span>Install<span className="header-mobile-hide"> App</span></span>
           </button>
         )}
 
         {/* Neon DB / Offline Status Badge */}
         {online ? (
           <div
-            className="badge badge-success"
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '4px 10px' }}
+            className="badge badge-success header-status-badge"
+            style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' }}
             title="Database Neon Cloud Terhubung"
           >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
-            <span>Neon Online</span>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981', display: 'inline-block', flexShrink: 0 }} />
+            <span><span className="header-mobile-hide">Neon </span>Online</span>
           </div>
         ) : (
           <div
-            className="badge badge-error"
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '4px 10px' }}
+            className="badge badge-error header-status-badge"
+            style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' }}
             title="Internet terputus - transaksi disimpan aman secara lokal"
           >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />
-            <span>Offline (Lokal)</span>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#ef4444', display: 'inline-block', flexShrink: 0 }} />
+            <span>Offline<span className="header-mobile-hide"> (Lokal)</span></span>
           </div>
         )}
 
