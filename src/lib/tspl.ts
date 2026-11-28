@@ -160,7 +160,7 @@ export function buildTsplLabelCommands(
         const narrowBar = canUseNarrow2 ? 2 : 1;
         const wideBar = narrowBar * 2;
         const estBcWidth = effectiveSymbols * (narrowBar * 11) + 4;
-        const bcX = Math.max(2, startX + Math.max(4, Math.round((labelWidthDots - estBcWidth) / 2)));
+        const bcX = Math.max(2, startX + Math.max(4, Math.round((labelWidthDots - estBcWidth) / 2)) + 2);
         script += `BARCODE ${bcX},${curY + 49},"${barcodeType}",${bcHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
 
         // 4. Baris Bawah: Kode Barcode & Harga Jual (Y: 93..113)
@@ -208,7 +208,7 @@ export function buildTsplLabelCommands(
         const narrowBar = canUseNarrow2 ? 2 : 1;
         const wideBar = narrowBar * 2;
         const estBcWidth = effectiveSymbols * (narrowBar * 11) + 4;
-        const bcX = Math.max(2, startX + Math.max(4, Math.round((labelWidthDots - estBcWidth) / 2)));
+        const bcX = Math.max(2, startX + Math.max(4, Math.round((labelWidthDots - estBcWidth) / 2)) + 2);
         script += `BARCODE ${bcX},${curY + 34},"${barcodeType}",${bcHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
 
         // Baris Bawah (Y: 92..110)
