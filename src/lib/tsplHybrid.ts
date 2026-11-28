@@ -387,7 +387,7 @@ export function buildHybridTsplLabelCommands(
       const estBcWidth = effectiveSymbols * (narrowBar * 11) + 4;
       const maxBcSpace = labelWidthDots - 8;
       const clampedOffset = Math.max(4, Math.round((labelWidthDots - Math.min(estBcWidth, maxBcSpace)) / 2));
-      const bcX = Math.max(2, startX + clampedOffset + 8);
+      const bcX = Math.max(2, startX + clampedOffset + 12);
 
       barcodeCmds += `BARCODE ${bcX},${barcodeY},"${barcodeType}",${barcodeHeight},0,0,${narrowBar},${wideBar},"${barcodeVal}"\r\n`;
     });
