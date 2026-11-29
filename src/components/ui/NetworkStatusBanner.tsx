@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 export default function NetworkStatusBanner() {
   const [isOnline, setIsOnline] = useState(true);
   const [isSlow, setIsSlow] = useState(false);
+  const [dismissedOffline, setDismissedOffline] = useState(false);
   const [dismissedSlow, setDismissedSlow] = useState(false);
 
   useEffect(() => {
@@ -17,10 +18,12 @@ export default function NetworkStatusBanner() {
     const handleOnline = () => {
       setIsOnline(true);
       setIsSlow(false);
+      setDismissedOffline(false);
     };
 
     const handleOffline = () => {
       setIsOnline(false);
+      setDismissedOffline(false);
     };
 
     window.addEventListener('online', handleOnline);
@@ -53,37 +56,49 @@ export default function NetworkStatusBanner() {
     };
   }, []);
 
-  // State 4: No Internet Banner (reassuring, says what still works)
-  if (!isOnline) {
+  // State 4: No Internet Banner (compact, dismissible, never blocks content)
+  if (!isOnline && !dismissedOffline) {
     return (
       <div
         className="network-banner offline-banner"
         style={{
-          background: '#d97706',
+          width: '100%',
+          background: 'rgba(217, 119, 6, 0.95)',
           color: '#ffffff',
-          padding: '10px 16px',
+          padding: '7px 14px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '10px',
-          fontSize: '13px',
+          gap: '8px',
+          fontSize: '12px',
           fontWeight: 500,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-          zIndex: 9999,
-          position: 'sticky',
-          top: 0,
+          borderBottom: '1px solid rgba(255,255,255,0.15)',
+          flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '16px' }}>📡</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 200 }}>
+          <span style={{ fontSize: '14px' }}>📡</span>
           <span>
-            <strong>Mode Offline Aktif:</strong> Koneksi internet terputus. Data produk dari cache lokal tetap tampil. Anda tetap dapat melakukan transaksi kasir dan cetak struk POS-58.
+            <strong>Mode Offline Aktif:</strong> Transaksi kasir &amp; stok tetap berjalan dari IndexedDB lokal dan otomatis sinkron saat online.
           </span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', background: 'rgba(0,0,0,0.15)', padding: '4px 10px', borderRadius: '4px' }}>
-          <span>Sinkronisasi otomatis saat online</span>
-        </div>
+        <button
+          type="button"
+          onClick={() => setDismissedOffline(true)}
+          style={{
+            background: 'rgba(0,0,0,0.2)',
+            border: 'none',
+            color: '#fff',
+            cursor: 'pointer',
+            padding: '3px 8px',
+            borderRadius: '4px',
+            fontSize: '11px',
+            fontWeight: 600,
+          }}
+        >
+          Tutup ✕
+        </button>
       </div>
     );
   }

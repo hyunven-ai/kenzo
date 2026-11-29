@@ -90,9 +90,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="app-shell">
-      {/* State 4 & 5: Offline and Slow Network indicator */}
-      <NetworkStatusBanner />
-
       <Sidebar user={user} collapsed={collapsed} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       
       {/* Mobile Sidebar Backdrop Overlay */}
@@ -115,6 +112,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           }}
           onLogout={handleLogout}
         />
+
+        {/* Offline / Lie-Fi / Slow Network compact bar inside main vertical flow */}
+        <NetworkStatusBanner />
         <div className="app-content">
           {!isAuthorized ? (
             /* State 7: Permission Denied - explain why and give a way back */
