@@ -472,6 +472,14 @@ export async function POST(request: Request) {
 
     // --- BARANG ---
     if (action === 'createBarang') {
+      if (payload.client_tx_id && payload.barcode) {
+        const existing = await sql`
+          SELECT * FROM public.ms_barang WHERE barcode = ${payload.barcode} LIMIT 1;
+        `;
+        if (existing[0]) {
+          return NextResponse.json({ ok: true, data: existing[0], deduplicated: true });
+        }
+      }
       const res = await sql`
         INSERT INTO public.ms_barang (barcode, nama, kategori, merk, supplier, satuan, qty, harga_modal, harga_jual, warna, ukuran, keterangan, create_by)
         VALUES (${payload.barcode}, ${payload.nama}, ${payload.kategori}, ${payload.merk || null}, ${payload.supplier || null}, ${payload.satuan || 'Pcs'}, ${payload.qty || 0}, ${payload.harga_modal || 0}, ${payload.harga_jual || 0}, ${payload.warna || null}, ${payload.ukuran || null}, ${payload.keterangan || null}, ${payload.create_by || null})

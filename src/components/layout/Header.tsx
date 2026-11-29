@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { AuthUser } from '@/lib/types';
 import { getRoleLabel } from '@/lib/auth';
 import { getOfflineSales, syncPendingSalesToNeon } from '@/lib/db';
+import { getConnectionState, ConnectionState, verifyConnectionHeartbeat } from '@/lib/connectionManager';
+import { getOutboxPendingCount, syncOutboxToNeon } from '@/lib/syncEngine';
 import { promptPwaInstall } from '@/components/pwa/PwaManager';
 
 interface HeaderProps {
@@ -15,7 +17,7 @@ interface HeaderProps {
 }
 
 export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSidebar, onLogout }: HeaderProps) {
-  const [online, setOnline] = useState(true);
+  const [connState, setConnState] = useState<ConnectionState>('online');
   const [pendingCount, setPendingCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [canInstallPwa, setCanInstallPwa] = useState(false);
@@ -26,12 +28,17 @@ export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSid
     };
     window.addEventListener('pwa_can_install', handleCanInstall);
 
-    const checkStatus = () => {
-      setOnline(navigator.onLine);
-      const pending = getOfflineSales().filter(s => !s.synced).length;
-      setPendingCount(pending);
-      // Jika online dan ada antrean pending, sinkronkan otomatis di latar belakang
-      if (navigator.onLine && pending > 0 && !syncing) {
+    const checkStatus = async () => {
+      const state = getConnectionState();
+      setConnState(state);
+
+      const salesPending = getOfflineSales().filter(s => !s.synced).length;
+      const outboxPending = await getOutboxPendingCount().catch(() => 0);
+      const totalPending = salesPending + outboxPending;
+      setPendingCount(totalPending);
+
+      // Jika koneksi sehat dan ada antrean pending, sinkronkan otomatis di latar belakang
+      if (state === 'online' && totalPending > 0 && !syncing) {
         syncPendingSalesToNeon().catch(() => {});
       }
     };
@@ -39,14 +46,18 @@ export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSid
     checkStatus();
     window.addEventListener('online', checkStatus);
     window.addEventListener('offline', checkStatus);
+    window.addEventListener('connection_state_changed', checkStatus);
     window.addEventListener('offline_sales_synced', checkStatus);
-    const interval = setInterval(checkStatus, 3000);
+    window.addEventListener('offline_sync_updated', checkStatus);
+    const interval = setInterval(checkStatus, 4000);
 
     return () => {
       window.removeEventListener('pwa_can_install', handleCanInstall);
       window.removeEventListener('online', checkStatus);
       window.removeEventListener('offline', checkStatus);
+      window.removeEventListener('connection_state_changed', checkStatus);
       window.removeEventListener('offline_sales_synced', checkStatus);
+      window.removeEventListener('offline_sync_updated', checkStatus);
       clearInterval(interval);
     };
   }, [syncing]);
@@ -54,9 +65,15 @@ export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSid
   const handleManualSync = async () => {
     setSyncing(true);
     try {
-      const count = await syncPendingSalesToNeon();
-      const pending = getOfflineSales().filter(s => !s.synced).length;
-      setPendingCount(pending);
+      const alive = await verifyConnectionHeartbeat();
+      if (alive) {
+        await syncOutboxToNeon(true);
+        await syncPendingSalesToNeon();
+      }
+      const salesPending = getOfflineSales().filter(s => !s.synced).length;
+      const outboxPending = await getOutboxPendingCount().catch(() => 0);
+      setPendingCount(salesPending + outboxPending);
+      setConnState(getConnectionState());
     } catch {
       // ignore
     } finally {
@@ -103,8 +120,8 @@ export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSid
           </button>
         )}
 
-        {/* Neon DB / Offline Status Badge */}
-        {online ? (
+        {/* Neon DB / Lie-Fi / Offline Status Badge */}
+        {connState === 'online' ? (
           <div
             className="badge badge-success header-status-badge"
             style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' }}
@@ -113,27 +130,37 @@ export default function Header({ user, isDarkMode, onToggleDarkMode, onToggleSid
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981', display: 'inline-block', flexShrink: 0 }} />
             <span><span className="header-mobile-hide">Neon </span>Online</span>
           </div>
+        ) : connState === 'lie_fi' ? (
+          <div
+            className="badge badge-warning header-status-badge"
+            style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap', cursor: 'pointer' }}
+            title="Wi-Fi/Jaringan terbatas (Lie-Fi) - Mode Lokal aktif sementara agar kasir tetap cepat"
+            onClick={() => verifyConnectionHeartbeat().then(() => setConnState(getConnectionState()))}
+          >
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#f59e0b', display: 'inline-block', flexShrink: 0 }} />
+            <span><span className="header-mobile-hide">Jaringan </span>Terbatas</span>
+          </div>
         ) : (
           <div
             className="badge badge-error header-status-badge"
             style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' }}
-            title="Internet terputus - transaksi disimpan aman secara lokal"
+            title="Internet terputus - transaksi & stok disimpan aman di IndexedDB lokal"
           >
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#ef4444', display: 'inline-block', flexShrink: 0 }} />
             <span>Offline<span className="header-mobile-hide"> (Lokal)</span></span>
           </div>
         )}
 
-        {/* Sync Button if there are pending offline sales */}
+        {/* Sync Button if there are pending offline items/sales */}
         {pendingCount > 0 && (
           <button
             className="btn btn-warning btn-sm"
-            style={{ padding: '4px 10px', fontSize: 12, fontWeight: 600 }}
+            style={{ padding: '4px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}
             onClick={handleManualSync}
-            disabled={syncing || !online}
-            title="Ada transaksi offline yang belum disinkronkan ke Neon DB"
+            disabled={syncing || connState === 'offline'}
+            title="Ada antrean transaksi / stok offline yang belum disinkronkan ke Neon DB"
           >
-            {syncing ? 'Menyinkronkan...' : `🔄 Sync (${pendingCount})`}
+            {syncing ? 'Sync...' : `🔄 Sync (${pendingCount})`}
           </button>
         )}
 

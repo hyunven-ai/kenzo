@@ -1,5 +1,5 @@
 // Kenzo POS Service Worker - PWA Offline Caching & Background Sync
-const CACHE_NAME = 'kenzo-pos-cache-v1';
+const CACHE_NAME = 'kenzo-pos-cache-v2';
 
 const STATIC_PRECACHE = [
   '/',
@@ -7,6 +7,8 @@ const STATIC_PRECACHE = [
   '/dashboard',
   '/transaksi/penjualan',
   '/stock',
+  '/barcode',
+  '/pengaturan/printer',
   '/transaksi/produk-terlaris',
   '/favicon.png',
   '/icon-192.png',

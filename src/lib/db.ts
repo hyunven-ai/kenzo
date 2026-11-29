@@ -1,5 +1,17 @@
 import { formatRupiah } from './utils';
 import { getCurrentUser } from './auth';
+import {
+  shouldAttemptNetwork,
+  reportNetworkSuccess,
+  reportNetworkFailure,
+} from './connectionManager';
+import {
+  idbSaveBarangs,
+  idbGetBarangs,
+  idbUpsertBarang,
+  idbDeleteBarang,
+} from './offlineDb';
+import { enqueueOutboxAction, syncOutboxToNeon } from './syncEngine';
 
 // ============================================
 // SUPABASE DATA HELPERS
@@ -77,6 +89,9 @@ function saveLocalKategoris(data: MsKategori[]) {
 
 export async function callNeonApi(action: string, payload?: any, method: 'GET' | 'POST' = 'GET') {
   if (typeof window === 'undefined') return null;
+  // Anti-Lie-Fi: Jika sedang offline atau dalam cooldown lie-fi, langsung kembalikan null (0 ms jeda)
+  if (!shouldAttemptNetwork()) return null;
+
   try {
     const url = method === 'GET'
       ? `/api/neon?action=${action}${payload ? '&' + new URLSearchParams(payload).toString() : ''}`
@@ -90,11 +105,16 @@ export async function callNeonApi(action: string, payload?: any, method: 'GET' |
       signal: controller.signal,
     });
     clearTimeout(timeout);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500) reportNetworkFailure();
+      return null;
+    }
     const json = await res.json();
+    reportNetworkSuccess();
     return json.ok ? (json.data !== undefined ? json.data : true) : null;
   } catch {
-    // Offline / Network Error - fallback to local storage
+    // Offline / Lie-Fi / Network Error -> aktifkan cooldown & fallback ke IndexedDB/localStorage
+    reportNetworkFailure();
     return null;
   }
 }
@@ -239,9 +259,15 @@ export function saveLocalBarangs(data: MsBarang[]) {
 export async function getBarangs(kategori?: string): Promise<MsBarang[]> {
   const neonData = await callNeonApi('getBarangs', kategori ? { kategori } : undefined);
   if (neonData && Array.isArray(neonData) && neonData.length > 0) {
-    saveLocalBarangs(neonData as MsBarang[]);
+    if (!kategori || kategori === 'semua') {
+      saveLocalBarangs(neonData as MsBarang[]);
+      idbSaveBarangs(neonData as MsBarang[]).catch(() => {});
+    }
     return neonData as MsBarang[];
   }
+  const idbData = await idbGetBarangs(kategori);
+  if (idbData.length > 0) return idbData;
+
   const locals = getLocalBarangs();
   return (kategori && kategori !== 'semua') ? locals.filter(b => b.kategori === kategori) : locals;
 }
@@ -257,11 +283,16 @@ export async function createBarang(payload: Omit<MsBarang, 'id' | 'create_time'>
 
   const neonRes = await callNeonApi('createBarang', payload, 'POST');
   if (neonRes) {
-    saveLocalBarangs([neonRes as MsBarang, ...locals]);
-    return neonRes as MsBarang;
+    const saved = neonRes as MsBarang;
+    saveLocalBarangs([saved, ...locals]);
+    idbUpsertBarang(saved).catch(() => {});
+    return saved;
   }
 
+  // Offline / Lie-Fi: simpan ke IndexedDB & antrekan ke Universal Outbox Queue
   saveLocalBarangs([newRecord, ...locals]);
+  await idbUpsertBarang(newRecord);
+  await enqueueOutboxAction('createBarang', payload as Record<string, unknown>);
   return newRecord;
 }
 
@@ -289,7 +320,9 @@ export async function createBarangsBulk(
     const locals = getLocalBarangs();
     const updatedMap = new Map((result.updated || []).map(u => [u.id, u]));
     const mergedLocals = locals.map(l => updatedMap.get(l.id) || l);
-    saveLocalBarangs([...(result.inserted || []), ...mergedLocals]);
+    const nextAll = [...(result.inserted || []), ...mergedLocals];
+    saveLocalBarangs(nextAll);
+    idbSaveBarangs(nextAll).catch(() => {});
     return {
       inserted: result.inserted || [],
       updated: result.updated || [],
@@ -297,7 +330,7 @@ export async function createBarangsBulk(
     };
   }
 
-  // Fallback lokal (offline)
+  // Fallback lokal (offline / lie-fi): simpan ke IndexedDB & antrekan ke Universal Outbox Queue
   const locals = getLocalBarangs();
   const byBarcode = new Map(locals.map(b => [b.barcode, b]));
   let nextId = locals.length > 0 ? Math.max(...locals.map(b => b.id)) + 1 : 1;
@@ -329,7 +362,10 @@ export async function createBarangsBulk(
     byBarcode.set(newRec.barcode, newRec);
   }
 
-  saveLocalBarangs([...inserted, ...locals]);
+  const nextAll = [...inserted, ...locals];
+  saveLocalBarangs(nextAll);
+  await idbSaveBarangs(nextAll);
+  await enqueueOutboxAction('createBarangsBulk', { items, duplicateMode, create_by });
   return { inserted, updated, skipped };
 }
 
@@ -347,6 +383,7 @@ export async function updateBarang(id: number, payload: Partial<MsBarang>): Prom
   if (neonRes) {
     if (index >= 0) locals[index] = neonRes as MsBarang;
     saveLocalBarangs(locals);
+    idbUpsertBarang(neonRes as MsBarang).catch(() => {});
     return neonRes as MsBarang;
   }
 
@@ -354,13 +391,19 @@ export async function updateBarang(id: number, payload: Partial<MsBarang>): Prom
     locals[index] = updatedItem;
     saveLocalBarangs(locals);
   }
+  await idbUpsertBarang(updatedItem);
+  await enqueueOutboxAction('updateBarang', { id, ...payload });
   return updatedItem;
 }
 
 export async function deleteBarang(id: number): Promise<void> {
-  await callNeonApi('deleteBarang', { id }, 'POST');
+  const neonRes = await callNeonApi('deleteBarang', { id }, 'POST');
   const locals = getLocalBarangs().filter(b => b.id !== id);
   saveLocalBarangs(locals);
+  await idbDeleteBarang(id);
+  if (!neonRes) {
+    await enqueueOutboxAction('deleteBarang', { id });
+  }
 }
 
 // ============================================
@@ -1115,9 +1158,12 @@ export function getOfflineSales(): OfflineSale[] {
 }
 
 export async function syncPendingSalesToNeon(): Promise<number> {
+  // Jalankan juga sinkronisasi Universal Outbox Queue di IndexedDB
+  const outboxCount = await syncOutboxToNeon().catch(() => 0);
+
   const all = getOfflineSales();
   const pending = all.filter(s => !s.synced);
-  if (pending.length === 0) return 0;
+  if (pending.length === 0) return outboxCount;
 
   let count = 0;
   for (const sale of pending) {
@@ -1136,7 +1182,7 @@ export async function syncPendingSalesToNeon(): Promise<number> {
     localStorage.setItem('local_offline_sales', JSON.stringify(all));
     window.dispatchEvent(new Event('offline_sales_synced'));
   }
-  return count;
+  return count + outboxCount;
 }
 
 if (typeof window !== 'undefined') {
