@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, ArcElement, Title, Tooltip, Legend, type TooltipItem } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
-import { getDashboardStats, getChartData, getKategoriSales, getBestSellingProducts } from '@/lib/db';
+import { getDashboardBundle } from '@/lib/db';
+import { useSwrQuery } from '@/lib/useSwrQuery';
 import { formatRupiah, formatChartDate, today, daysAgo } from '@/lib/utils';
 import type { DashboardStats, ChartDataPoint, KategoriSales, BestSellingProduct } from '@/lib/types';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -24,66 +25,32 @@ const KATEGORI_COLORS: Record<string, string> = {
 
 export default function DashboardPage() {
   const defaultRange = computePresetRange('1_bulan');
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
-  const [kategoriData, setKategoriData] = useState<KategoriSales[]>([]);
-  const [topProducts, setTopProducts] = useState<BestSellingProduct[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [fromDate, setFromDate] = useState(defaultRange.from);
   const [toDate, setToDate] = useState(defaultRange.to);
   const [tempFrom, setTempFrom] = useState(defaultRange.from);
   const [tempTo, setTempTo] = useState(defaultRange.to);
 
-  const loadData = async (from: string, to: string) => {
-    setLoading(true);
-    setError('');
-    try {
-      const [s, c, k, bp] = await Promise.all([
-        getDashboardStats(from, to),
-        getChartData(from, to),
-        getKategoriSales(from, to),
-        getBestSellingProducts(from, to, '', 5).catch(() => ({
-          data: [],
-          summary: { total_qty_terjual: 0, total_omset: 0, total_profit: 0, total_item_terjual: 0 },
-        })),
-      ]);
-      setStats(s);
-      setChartData(c);
-      setKategoriData(k);
-      setTopProducts(bp.data || []);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Gagal memuat data';
-      setError(msg);
-      setTopProducts([]);
-      // Fallback demo data
-      setStats({
-        total_pemasukan: 1181192000,
-        total_pengeluaran: 1055509680,
-        total_keuntungan: 125682320,
-        total_produk: 305,
-        total_aset: 391313410,
-      });
-      setChartData(generateDemoChart());
-      setKategoriData([
-        { kategori: 'HP', jumlah: 120, total: 900000000 },
-        { kategori: 'HP Non Pajak', jumlah: 80, total: 200000000 },
-        { kategori: 'Aksesoris', jumlah: 15, total: 30000000 },
-        { kategori: 'CCTV', jumlah: 5, total: 51192000 },
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const swrKey = `dashboard:${fromDate}:${toDate}`;
+  const {
+    data: bundle,
+    loading,
+    revalidating,
+    error,
+    refresh,
+  } = useSwrQuery(
+    swrKey,
+    () => getDashboardBundle(fromDate, toDate),
+    { staleTimeMs: 30_000, invalidatePrefixes: ['dashboard'] }
+  );
 
-  useEffect(() => {
-    loadData(fromDate, toDate);
-  }, []);
+  const stats: DashboardStats | null = bundle?.stats ?? null;
+  const chartData: ChartDataPoint[] = bundle?.chartData ?? [];
+  const kategoriData: KategoriSales[] = bundle?.kategoriSales ?? [];
+  const topProducts: BestSellingProduct[] = bundle?.bestSelling ?? [];
 
   const handleFilter = () => {
     setFromDate(tempFrom);
     setToDate(tempTo);
-    loadData(tempFrom, tempTo);
   };
 
   const handleReset = () => {
@@ -92,7 +59,6 @@ export default function DashboardPage() {
     setTempTo(range.to);
     setFromDate(range.from);
     setToDate(range.to);
-    loadData(range.from, range.to);
   };
 
   const barChartData = {
@@ -223,12 +189,16 @@ export default function DashboardPage() {
               setTempTo(newTo);
               setFromDate(newFrom);
               setToDate(newTo);
-              loadData(newFrom, newTo);
             }}
           />
         </div>
 
-        <div className="filter-bar-right" style={{ alignSelf: 'flex-end', marginLeft: 'auto' }}>
+        <div className="filter-bar-right" style={{ alignSelf: 'flex-end', marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          {revalidating && (
+            <span style={{ fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+              🔄 Memperbarui...
+            </span>
+          )}
           <button className="btn btn-secondary" onClick={handleReset} id="btn-reset">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
@@ -252,7 +222,7 @@ export default function DashboardPage() {
             message={error}
             cause="Gagal mengambil statistik dari server database."
             solution="Periksa koneksi internet Anda atau klik Coba Lagi untuk memuat ulang data terbaru."
-            onRetry={() => loadData(fromDate, toDate)}
+            onRetry={() => refresh(true)}
             retryLabel="Muat Ulang"
             compact
           />

@@ -213,6 +213,176 @@ export async function GET(request: Request) {
       });
     }
 
+    // --- DASHBOARD BUNDLE (1 REQUEST TERAGREGASI) ---
+    if (action === 'getDashboardBundle') {
+      const from = searchParams.get('from');
+      const to = searchParams.get('to');
+      const hasRange = Boolean(from && to);
+      const toEnd = to ? `${to} 23:59:59` : '';
+
+      const statsQuery = hasRange
+        ? sql`
+            SELECT
+              COALESCE(SUM(d.harga_jual * d.qty), 0) AS total_pemasukan,
+              COALESCE(SUM(d.harga_modal * d.qty), 0) AS total_pengeluaran
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1)
+              AND h.tanggal_penjualan >= ${from}::timestamp
+              AND h.tanggal_penjualan <= ${toEnd}::timestamp;
+          `
+        : sql`
+            SELECT
+              COALESCE(SUM(d.harga_jual * d.qty), 0) AS total_pemasukan,
+              COALESCE(SUM(d.harga_modal * d.qty), 0) AS total_pengeluaran
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1);
+          `;
+
+      const chartQuery = hasRange
+        ? sql`
+            SELECT
+              TO_CHAR(DATE(h.tanggal_penjualan), 'YYYY-MM-DD') AS tanggal,
+              COALESCE(SUM(d.harga_jual * d.qty), 0) AS pemasukan,
+              COALESCE(SUM(d.harga_modal * d.qty), 0) AS pengeluaran
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1)
+              AND h.tanggal_penjualan >= ${from}::timestamp
+              AND h.tanggal_penjualan <= ${toEnd}::timestamp
+            GROUP BY DATE(h.tanggal_penjualan)
+            ORDER BY tanggal ASC;
+          `
+        : sql`
+            SELECT
+              TO_CHAR(DATE(h.tanggal_penjualan), 'YYYY-MM-DD') AS tanggal,
+              COALESCE(SUM(d.harga_jual * d.qty), 0) AS pemasukan,
+              COALESCE(SUM(d.harga_modal * d.qty), 0) AS pengeluaran
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1)
+            GROUP BY DATE(h.tanggal_penjualan)
+            ORDER BY tanggal ASC;
+          `;
+
+      const kategoriQuery = hasRange
+        ? sql`
+            SELECT
+              COALESCE(d.kategori, 'Umum') AS kategori,
+              COALESCE(SUM(d.qty), 0)::int AS jumlah,
+              COALESCE(SUM(d.harga_jual * d.qty), 0) AS total
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1)
+              AND h.tanggal_penjualan >= ${from}::timestamp
+              AND h.tanggal_penjualan <= ${toEnd}::timestamp
+            GROUP BY COALESCE(d.kategori, 'Umum');
+          `
+        : sql`
+            SELECT
+              COALESCE(d.kategori, 'Umum') AS kategori,
+              COALESCE(SUM(d.qty), 0)::int AS jumlah,
+              COALESCE(SUM(d.harga_jual * d.qty), 0) AS total
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1)
+            GROUP BY COALESCE(d.kategori, 'Umum');
+          `;
+
+      const bestQuery = hasRange
+        ? sql`
+            SELECT
+              d.nama_barang,
+              d.kategori,
+              COALESCE(MAX(d.code), '') AS barcode,
+              MAX(d.idbarang) AS idbarang,
+              0 AS sisa_stok,
+              SUM(d.qty)::int AS total_qty_terjual,
+              SUM(d.qty * d.harga_jual)::numeric AS total_omset,
+              SUM(d.qty * d.harga_modal)::numeric AS total_modal,
+              SUM(d.qty * (d.harga_jual - d.harga_modal))::numeric AS total_profit,
+              COUNT(DISTINCT h.id)::int AS jumlah_transaksi
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1)
+              AND h.tanggal_penjualan >= ${from}::timestamp
+              AND h.tanggal_penjualan <= ${toEnd}::timestamp
+            GROUP BY d.nama_barang, d.kategori
+            ORDER BY total_qty_terjual DESC, total_omset DESC
+            LIMIT 5;
+          `
+        : sql`
+            SELECT
+              d.nama_barang,
+              d.kategori,
+              COALESCE(MAX(d.code), '') AS barcode,
+              MAX(d.idbarang) AS idbarang,
+              0 AS sisa_stok,
+              SUM(d.qty)::int AS total_qty_terjual,
+              SUM(d.qty * d.harga_jual)::numeric AS total_omset,
+              SUM(d.qty * d.harga_modal)::numeric AS total_modal,
+              SUM(d.qty * (d.harga_jual - d.harga_modal))::numeric AS total_profit,
+              COUNT(DISTINCT h.id)::int AS jumlah_transaksi
+            FROM public.trs_penjualan_hdr h
+            JOIN public.trs_penjualan_dtl d ON d.idhdr = h.id
+            WHERE (h.status IS NULL OR h.status = 1)
+            GROUP BY d.nama_barang, d.kategori
+            ORDER BY total_qty_terjual DESC, total_omset DESC
+            LIMIT 5;
+          `;
+
+      const [statsRes, barangRes, chartRows, katRows, bestRows] = await Promise.all([
+        statsQuery,
+        sql`SELECT COALESCE(SUM(qty), 0) AS total_qty, COALESCE(SUM(harga_modal * qty), 0) AS total_aset FROM public.ms_barang;`,
+        chartQuery,
+        kategoriQuery,
+        bestQuery,
+      ]);
+
+      const stat = statsRes[0] || {};
+      const barang = barangRes[0] || {};
+      const total_pemasukan = Number(stat.total_pemasukan || 0);
+      const total_pengeluaran = Number(stat.total_pengeluaran || 0);
+
+      return NextResponse.json({
+        ok: true,
+        data: {
+          stats: {
+            total_pemasukan,
+            total_pengeluaran,
+            total_keuntungan: total_pemasukan - total_pengeluaran,
+            total_produk: Number(barang.total_qty || 0),
+            total_aset: Number(barang.total_aset || 0),
+          },
+          chartData: chartRows.map((r: any) => {
+            const pem = Number(r.pemasukan || 0);
+            const peng = Number(r.pengeluaran || 0);
+            return {
+              tanggal: String(r.tanggal),
+              pemasukan: pem,
+              pengeluaran: peng,
+              keuntungan: pem - peng,
+            };
+          }),
+          kategoriSales: katRows.map((r: any) => ({
+            kategori: String(r.kategori || 'Umum'),
+            jumlah: Number(r.jumlah || 0),
+            total: Number(r.total || 0),
+          })),
+          bestSelling: bestRows.map((r: any) => ({
+            ...r,
+            sisa_stok: Number(r.sisa_stok || 0),
+            total_qty_terjual: Number(r.total_qty_terjual || 0),
+            total_omset: Number(r.total_omset || 0),
+            total_modal: Number(r.total_modal || 0),
+            total_profit: Number(r.total_profit || 0),
+            jumlah_transaksi: Number(r.jumlah_transaksi || 0),
+          })),
+        },
+      });
+    }
+
     // --- BEST SELLING PRODUCTS (PRODUK TERLARIS) ---
     if (action === 'getBestSellingProducts') {
       const from = searchParams.get('from');

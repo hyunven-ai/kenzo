@@ -12,6 +12,35 @@ import {
   idbDeleteBarang,
 } from './offlineDb';
 import { enqueueOutboxAction, syncOutboxToNeon } from './syncEngine';
+import {
+  invalidateSwrPrefix,
+  getSwrPersisted,
+  isSwrStale,
+  revalidateSwrKey,
+} from './swrCache';
+
+/**
+ * Helper SWR Read universal untuk seluruh menu:
+ * - Mengembalikan cache instan jika tersedia (<5 ms)
+ * - Jika stale / dirty, menjalankan background revalidation ke Neon DB
+ */
+async function swrRead<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+  staleTimeMs = 20_000
+): Promise<T> {
+  if (typeof window === 'undefined') return fetcher();
+
+  const cached = await getSwrPersisted<T>(key);
+  if (cached && cached.data !== undefined) {
+    if (isSwrStale(cached, staleTimeMs)) {
+      revalidateSwrKey(key, fetcher).catch(() => {});
+    }
+    return cached.data;
+  }
+
+  return revalidateSwrKey(key, fetcher);
+}
 
 // ============================================
 // SUPABASE DATA HELPERS
@@ -120,12 +149,14 @@ export async function callNeonApi(action: string, payload?: any, method: 'GET' |
 }
 
 export async function getKategoris(): Promise<MsKategori[]> {
-  const neonData = await callNeonApi('getKategoris');
-  if (neonData && Array.isArray(neonData) && neonData.length > 0) {
-    saveLocalKategoris(neonData as MsKategori[]);
-    return neonData as MsKategori[];
-  }
-  return getLocalKategoris();
+  return swrRead('kategoris', async () => {
+    const neonData = await callNeonApi('getKategoris');
+    if (neonData && Array.isArray(neonData) && neonData.length > 0) {
+      saveLocalKategoris(neonData as MsKategori[]);
+      return neonData as MsKategori[];
+    }
+    return getLocalKategoris();
+  }, 60_000);
 }
 
 export async function createKategori(payload: Omit<MsKategori, 'id' | 'create_time'>): Promise<MsKategori> {
@@ -257,19 +288,22 @@ export function saveLocalBarangs(data: MsBarang[]) {
 }
 
 export async function getBarangs(kategori?: string): Promise<MsBarang[]> {
-  const neonData = await callNeonApi('getBarangs', kategori ? { kategori } : undefined);
-  if (neonData && Array.isArray(neonData) && neonData.length > 0) {
-    if (!kategori || kategori === 'semua') {
-      saveLocalBarangs(neonData as MsBarang[]);
-      idbSaveBarangs(neonData as MsBarang[]).catch(() => {});
+  const key = `barangs:${kategori || 'semua'}`;
+  return swrRead(key, async () => {
+    const neonData = await callNeonApi('getBarangs', kategori ? { kategori } : undefined);
+    if (neonData && Array.isArray(neonData) && neonData.length > 0) {
+      if (!kategori || kategori === 'semua') {
+        saveLocalBarangs(neonData as MsBarang[]);
+        idbSaveBarangs(neonData as MsBarang[]).catch(() => {});
+      }
+      return neonData as MsBarang[];
     }
-    return neonData as MsBarang[];
-  }
-  const idbData = await idbGetBarangs(kategori);
-  if (idbData.length > 0) return idbData;
+    const idbData = await idbGetBarangs(kategori);
+    if (idbData.length > 0) return idbData;
 
-  const locals = getLocalBarangs();
-  return (kategori && kategori !== 'semua') ? locals.filter(b => b.kategori === kategori) : locals;
+    const locals = getLocalBarangs();
+    return (kategori && kategori !== 'semua') ? locals.filter(b => b.kategori === kategori) : locals;
+  }, 20_000);
 }
 
 export async function createBarang(payload: Omit<MsBarang, 'id' | 'create_time'>): Promise<MsBarang> {
@@ -286,6 +320,8 @@ export async function createBarang(payload: Omit<MsBarang, 'id' | 'create_time'>
     const saved = neonRes as MsBarang;
     saveLocalBarangs([saved, ...locals]);
     idbUpsertBarang(saved).catch(() => {});
+    invalidateSwrPrefix('barangs');
+    invalidateSwrPrefix('dashboard');
     return saved;
   }
 
@@ -293,6 +329,8 @@ export async function createBarang(payload: Omit<MsBarang, 'id' | 'create_time'>
   saveLocalBarangs([newRecord, ...locals]);
   await idbUpsertBarang(newRecord);
   await enqueueOutboxAction('createBarang', payload as Record<string, unknown>);
+  invalidateSwrPrefix('barangs');
+  invalidateSwrPrefix('dashboard');
   return newRecord;
 }
 
@@ -323,6 +361,8 @@ export async function createBarangsBulk(
     const nextAll = [...(result.inserted || []), ...mergedLocals];
     saveLocalBarangs(nextAll);
     idbSaveBarangs(nextAll).catch(() => {});
+    invalidateSwrPrefix('barangs');
+    invalidateSwrPrefix('dashboard');
     return {
       inserted: result.inserted || [],
       updated: result.updated || [],
@@ -366,6 +406,8 @@ export async function createBarangsBulk(
   saveLocalBarangs(nextAll);
   await idbSaveBarangs(nextAll);
   await enqueueOutboxAction('createBarangsBulk', { items, duplicateMode, create_by });
+  invalidateSwrPrefix('barangs');
+  invalidateSwrPrefix('dashboard');
   return { inserted, updated, skipped };
 }
 
@@ -384,6 +426,8 @@ export async function updateBarang(id: number, payload: Partial<MsBarang>): Prom
     if (index >= 0) locals[index] = neonRes as MsBarang;
     saveLocalBarangs(locals);
     idbUpsertBarang(neonRes as MsBarang).catch(() => {});
+    invalidateSwrPrefix('barangs');
+    invalidateSwrPrefix('dashboard');
     return neonRes as MsBarang;
   }
 
@@ -393,6 +437,8 @@ export async function updateBarang(id: number, payload: Partial<MsBarang>): Prom
   }
   await idbUpsertBarang(updatedItem);
   await enqueueOutboxAction('updateBarang', { id, ...payload });
+  invalidateSwrPrefix('barangs');
+  invalidateSwrPrefix('dashboard');
   return updatedItem;
 }
 
@@ -404,6 +450,8 @@ export async function deleteBarang(id: number): Promise<void> {
   if (!neonRes) {
     await enqueueOutboxAction('deleteBarang', { id });
   }
+  invalidateSwrPrefix('barangs');
+  invalidateSwrPrefix('dashboard');
 }
 
 // ============================================
@@ -1021,6 +1069,11 @@ export async function updateCctvHdr(id: number, payload: Partial<MsCctvHdr>) {
 // ============================================
 
 export async function getPenjualan(from?: string, to?: string): Promise<TrsPenjualanHdr[]> {
+  const swrKey = `penjualan:${from || ''}:${to || ''}`;
+  return swrRead(swrKey, () => fetchPenjualanUncached(from, to), 20_000);
+}
+
+async function fetchPenjualanUncached(from?: string, to?: string): Promise<TrsPenjualanHdr[]> {
   // 1. Coba ambil dari Neon DB via /api/neon
   try {
     const neonRes = await callNeonApi('getPenjualan', from || to ? { from: from || '', to: to || '' } : undefined);
@@ -1212,6 +1265,10 @@ export async function createPenjualan(
   if (typeof window !== 'undefined') {
     const existing = getOfflineSales();
     localStorage.setItem('local_offline_sales', JSON.stringify([saleRecord, ...existing]));
+    invalidateSwrPrefix('penjualan');
+    invalidateSwrPrefix('barangs');
+    invalidateSwrPrefix('dashboard');
+    invalidateSwrPrefix('best_selling');
   }
 
   // 3. Coba kirim langsung ke Neon DB
@@ -1627,19 +1684,45 @@ export async function createPembelian(
 // DASHBOARD STATS
 // ============================================
 
+export interface DashboardBundle {
+  stats: DashboardStats;
+  chartData: ChartDataPoint[];
+  kategoriSales: KategoriSales[];
+  bestSelling: BestSellingProduct[];
+}
+
+export async function getDashboardBundle(from?: string, to?: string): Promise<DashboardBundle> {
+  try {
+    const neonRes = await callNeonApi(
+      'getDashboardBundle',
+      from || to ? { from: from || '', to: to || '' } : undefined
+    );
+    if (neonRes && neonRes.stats && Array.isArray(neonRes.chartData)) {
+      return neonRes as DashboardBundle;
+    }
+  } catch {}
+
+  // Fallback lokal jika offline / lie-fi
+  const [stats, chartData, kategoriSales, best] = await Promise.all([
+    getDashboardStats(from, to),
+    getChartData(from, to),
+    getKategoriSales(from, to),
+    getBestSellingProducts(from, to, '', 5).catch(() => ({ data: [] as BestSellingProduct[] })),
+  ]);
+  return {
+    stats,
+    chartData,
+    kategoriSales,
+    bestSelling: best.data || [],
+  };
+}
+
 export async function getDashboardStats(from?: string, to?: string): Promise<DashboardStats> {
-  // 1. Coba ambil dari Neon DB via /api/neon
+  // 1. Coba ambil dari Neon DB via /api/neon (server sudah menghitung total_produk & total_aset)
   try {
     const neonRes = await callNeonApi('getDashboardStats', from || to ? { from: from || '', to: to || '' } : undefined);
     if (neonRes && typeof neonRes.total_pemasukan === 'number') {
-      const barangs = await getBarangs();
-      const total_produk = barangs.reduce((sum, b) => sum + (b.qty || 0), 0);
-      const total_aset = barangs.reduce((sum, b) => sum + (b.harga_modal || 0) * (b.qty || 0), 0);
-      return {
-        ...neonRes,
-        total_produk: neonRes.total_produk || total_produk,
-        total_aset: neonRes.total_aset || total_aset,
-      };
+      return neonRes as DashboardStats;
     }
   } catch {}
 
@@ -1721,6 +1804,16 @@ export async function getKategoriSales(from?: string, to?: string): Promise<Kate
 // ============================================
 
 export async function getBestSellingProducts(
+  from?: string,
+  to?: string,
+  kategori?: string,
+  limit?: number
+): Promise<{ data: BestSellingProduct[]; summary: BestSellingSummary }> {
+  const swrKey = `best_selling:${from || ''}:${to || ''}:${kategori || ''}:${limit || ''}`;
+  return swrRead(swrKey, () => fetchBestSellingUncached(from, to, kategori, limit), 25_000);
+}
+
+async function fetchBestSellingUncached(
   from?: string,
   to?: string,
   kategori?: string,
