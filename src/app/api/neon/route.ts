@@ -486,6 +486,81 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, data: res[0] });
     }
 
+    if (action === 'createBarangsBulk') {
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      const duplicateMode: 'skip' | 'restock' = payload.duplicateMode === 'restock' ? 'restock' : 'skip';
+      const actor = payload.create_by || 'admin';
+
+      if (items.length === 0) {
+        return NextResponse.json({ ok: true, data: { inserted: [], updated: [], skipped: [] } });
+      }
+
+      const barcodes = items
+        .map((it: { barcode?: string }) => String(it.barcode || '').trim())
+        .filter(Boolean);
+
+      const existingRows = barcodes.length > 0
+        ? await sql`
+            SELECT id, barcode, qty
+            FROM public.ms_barang
+            WHERE barcode = ANY(${barcodes});
+          `
+        : [];
+
+      const existingMap = new Map<string, { id: number; barcode: string; qty: number }>();
+      for (const row of existingRows) {
+        existingMap.set(String(row.barcode), {
+          id: Number(row.id),
+          barcode: String(row.barcode),
+          qty: Number(row.qty) || 0,
+        });
+      }
+
+      const inserted: unknown[] = [];
+      const updated: unknown[] = [];
+      const skipped: string[] = [];
+
+      for (const item of items) {
+        const barcode = String(item.barcode || '').trim();
+        const existing = existingMap.get(barcode);
+
+        if (existing) {
+          if (duplicateMode === 'restock') {
+            const addQty = Number(item.qty) || 0;
+            const upd = await sql`
+              UPDATE public.ms_barang
+              SET qty = qty + ${addQty}, update_time = now(), update_by = ${actor}
+              WHERE id = ${existing.id}
+              RETURNING *;
+            `;
+            if (upd[0]) updated.push(upd[0]);
+          } else {
+            skipped.push(barcode);
+          }
+          continue;
+        }
+
+        const ins = await sql`
+          INSERT INTO public.ms_barang (barcode, nama, kategori, merk, supplier, satuan, qty, harga_modal, harga_jual, warna, ukuran, keterangan, create_by)
+          VALUES (${barcode}, ${item.nama}, ${item.kategori}, ${item.merk || null}, ${item.supplier || null}, ${item.satuan || 'Pcs'}, ${Number(item.qty) || 0}, ${Number(item.harga_modal) || 0}, ${Number(item.harga_jual) || 0}, ${item.warna || null}, ${item.ukuran || null}, ${item.keterangan || null}, ${actor})
+          RETURNING *;
+        `;
+        if (ins[0]) {
+          inserted.push(ins[0]);
+          existingMap.set(barcode, { id: Number(ins[0].id), barcode, qty: Number(ins[0].qty) || 0 });
+        }
+      }
+
+      try {
+        await sql`
+          INSERT INTO public.log_aktivitas (username, aksi, tabel, detail, waktu)
+          VALUES (${actor}, 'INSERT', 'ms_barang', ${`Upload massal stok: ${inserted.length} barang baru, ${updated.length} restock, ${skipped.length} dilewati`}, now());
+        `;
+      } catch {}
+
+      return NextResponse.json({ ok: true, data: { inserted, updated, skipped } });
+    }
+
     if (action === 'updateBarang') {
       const res = await sql`
         UPDATE public.ms_barang

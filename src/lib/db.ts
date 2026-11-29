@@ -265,6 +265,74 @@ export async function createBarang(payload: Omit<MsBarang, 'id' | 'create_time'>
   return newRecord;
 }
 
+export interface BulkBarangResult {
+  inserted: MsBarang[];
+  updated: MsBarang[];
+  skipped: string[];
+}
+
+export async function createBarangsBulk(
+  items: Omit<MsBarang, 'id' | 'create_time'>[],
+  options: { duplicateMode?: 'skip' | 'restock'; create_by?: string } = {}
+): Promise<BulkBarangResult> {
+  const duplicateMode = options.duplicateMode || 'skip';
+  const create_by = options.create_by || items[0]?.create_by;
+
+  const neonRes = await callNeonApi(
+    'createBarangsBulk',
+    { items, duplicateMode, create_by },
+    'POST'
+  );
+
+  if (neonRes && typeof neonRes === 'object') {
+    const result = neonRes as BulkBarangResult;
+    const locals = getLocalBarangs();
+    const updatedMap = new Map((result.updated || []).map(u => [u.id, u]));
+    const mergedLocals = locals.map(l => updatedMap.get(l.id) || l);
+    saveLocalBarangs([...(result.inserted || []), ...mergedLocals]);
+    return {
+      inserted: result.inserted || [],
+      updated: result.updated || [],
+      skipped: result.skipped || [],
+    };
+  }
+
+  // Fallback lokal (offline)
+  const locals = getLocalBarangs();
+  const byBarcode = new Map(locals.map(b => [b.barcode, b]));
+  let nextId = locals.length > 0 ? Math.max(...locals.map(b => b.id)) + 1 : 1;
+
+  const inserted: MsBarang[] = [];
+  const updated: MsBarang[] = [];
+  const skipped: string[] = [];
+
+  for (const item of items) {
+    const existing = byBarcode.get(item.barcode);
+    if (existing) {
+      if (duplicateMode === 'restock') {
+        existing.qty = (Number(existing.qty) || 0) + (Number(item.qty) || 0);
+        existing.update_time = new Date().toISOString();
+        existing.update_by = create_by;
+        updated.push(existing);
+      } else {
+        skipped.push(item.barcode);
+      }
+      continue;
+    }
+
+    const newRec: MsBarang = {
+      ...item,
+      id: nextId++,
+      create_time: new Date().toISOString(),
+    };
+    inserted.push(newRec);
+    byBarcode.set(newRec.barcode, newRec);
+  }
+
+  saveLocalBarangs([...inserted, ...locals]);
+  return { inserted, updated, skipped };
+}
+
 export async function updateBarang(id: number, payload: Partial<MsBarang>): Promise<MsBarang> {
   const locals = getLocalBarangs();
   const index = locals.findIndex(b => b.id === id);

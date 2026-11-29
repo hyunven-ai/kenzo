@@ -7,6 +7,7 @@ import DataTable from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
 import NumericInput from '@/components/ui/NumericInput';
 import BarcodeScannerModal from '@/components/ui/BarcodeScannerModal';
+import BulkStockUploadModal from '@/components/ui/BulkStockUploadModal';
 import FormField from '@/components/ui/FormField';
 import {
   getBarangs,
@@ -77,6 +78,7 @@ function StockContent() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState(emptyForm);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   // Filters
   const [filterSupplier, setFilterSupplier] = useState('');
@@ -604,6 +606,17 @@ function StockContent() {
             ✕ Reset Filter
           </button>
         )}
+
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
+          onClick={() => setBulkModalOpen(true)}
+          title="Import banyak barang sekaligus via file CSV atau Copy-Paste dari Excel"
+        >
+          <span>📤</span>
+          <span>Upload Massal</span>
+        </button>
       </div>
 
       {/* Stock DataTable */}
@@ -1007,6 +1020,17 @@ function StockContent() {
           setForm(f => ({ ...f, barcode: code }));
           setScannerOpen(false);
         }}
+      />
+
+      {/* Bulk Stock Upload Modal */}
+      <BulkStockUploadModal
+        isOpen={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        defaultCategory={kategoriQuery}
+        categories={categories}
+        existingBarangs={data}
+        username={user?.username}
+        onSuccess={loadData}
       />
     </div>
   );
