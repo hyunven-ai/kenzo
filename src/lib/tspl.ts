@@ -103,8 +103,19 @@ export function buildTsplLabelCommands(
     return encoder.encode(script);
   }
 
-  // Helper to sanitize text for TSPL (remove quotes and line breaks)
-  const sanitize = (val: string) => val.replace(/["\r\n]/g, '').trim();
+  // Helper to sanitize text for TSPL:
+  // Printer thermal China (Iware RPP02N) membaca byte >= 0x80 sebagai huruf Mandarin (GBK/Big5).
+  // Normalisasi Unicode & buang karakter non-ASCII (spasi tak terlihat, smart quotes, simbol) agar hanya ASCII murni yang dikirim.
+  const sanitize = (val: string) =>
+    val
+      .normalize('NFKD')
+      .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, ' ')
+      .replace(/[–—]/g, '-')
+      .replace(/[‘’]/g, "'")
+      .replace(/["“”\r\n]/g, '')
+      .replace(/[^\x20-\x7E]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
   // User calibration offsets (dots = mm * 8)
   const refX = Math.round((settings.offsetXMm || 0) * 8);
