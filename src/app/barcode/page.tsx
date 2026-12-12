@@ -101,6 +101,11 @@ export default function BarcodePage() {
     setCustomHeightStr(String(s.heightMm));
     loadData();
 
+    // Sinkronkan tema Dark/Light Mode (karena /barcode tidak dibungkus AdminLayout)
+    const savedTheme = localStorage.getItem('theme');
+    const isDark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', isDark);
+
     // Inisialisasi status printer label & daftarkan listener
     const refreshPrinterInfo = () => {
       setLabelPrinterSettings(getLabelPrinterSettings());
